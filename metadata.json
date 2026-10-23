@@ -1,0 +1,6 @@
+{
+  "name": "万灵谱 - Wanling Pu",
+  "description": "山海仙宠与玄幻神兽万灵谱录，集成灵宠全图鉴、育灵变异推演、远游派遣、阵法五行羁绊与万象捕捉指南。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

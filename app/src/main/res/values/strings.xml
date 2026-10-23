@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">万灵谱</string>
+    <string name="app_subtitle">山海玄幻 · 仙宠万灵全谱</string>
+    <string name="tab_bestiary">万灵图鉴</string>
+    <string name="tab_breeding">育灵推演</string>
+    <string name="tab_expedition">山海远游</string>
+    <string name="tab_formation">阵法羁绊</string>
+    <string name="tab_collection">灵兽录</string>
+</resources>

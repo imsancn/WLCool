@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer celestial ring in safe zone (radius 26dp around 54,54) -->
+    <path
+        android:pathData="M54,28 A26,26 0 1,1 53.9,28 Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#F59E0B"
+        android:fillColor="#00000000" />
+    <!-- Sacred talisman inner circle -->
+    <path
+        android:pathData="M54,32 A22,22 0 1,1 53.9,32 Z"
+        android:strokeWidth="0.8"
+        android:strokeColor="#34D399"
+        android:fillColor="#10251E" />
+    <!-- Mythical Spirit Beast / Dragon & Flame Silhouette -->
+    <path
+        android:pathData="M54,34 C57,41 64,44 68,50 C71,55 70,61 66,66 C62,71 55,73 54,76 C53,73 46,71 42,66 C38,61 37,55 40,50 C44,44 51,41 54,34 Z"
+        android:fillColor="#FBBF24" />
+    <!-- Inner Jade Core / Spirit Flame -->
+    <path
+        android:pathData="M54,45 C56,50 60,53 60,58 C60,63 56,66 54,68 C52,66 48,63 48,58 C48,53 52,50 54,45 Z"
+        android:fillColor="#34D399" />
+    <!-- Celestial Pearl Core -->
+    <path
+        android:pathData="M54,55 A3,3 0 1,1 53.9,55 Z"
+        android:fillColor="#FFFFFF" />
+    <!-- Dragon Antlers / Celestial Horns -->
+    <path
+        android:pathData="M48,43 C44,38 38,36 34,36 C35,39 38,42 43,45 Z"
+        android:fillColor="#F59E0B" />
+    <path
+        android:pathData="M60,43 C64,38 70,36 74,36 C73,39 70,42 65,45 Z"
+        android:fillColor="#F59E0B" />
+    <!-- Four cardinal celestial stars -->
+    <path
+        android:pathData="M54,23 L55,25 L57,25 L55.5,26.5 L56,28.5 L54,27.2 L52,28.5 L52.5,26.5 L51,25 L53,25 Z"
+        android:fillColor="#FDE68A" />
+</vector>

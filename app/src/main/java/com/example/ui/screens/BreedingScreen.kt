@@ -1,0 +1,445 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.model.SpiritPet
+import com.example.ui.components.ElementBadge
+import com.example.ui.components.RarityBadge
+import com.example.ui.theme.*
+import com.example.ui.viewmodel.WanlingViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BreedingScreen(
+    viewModel: WanlingViewModel,
+    modifier: Modifier = Modifier
+) {
+    val parentA by viewModel.breedingParentA.collectAsState()
+    val parentB by viewModel.breedingParentB.collectAsState()
+    val selectedElixir by viewModel.selectedElixir.collectAsState()
+    val outcome by viewModel.breedingOutcome.collectAsState()
+    val isBreeding by viewModel.isBreedingInProgress.collectAsState()
+    val allSpirits = viewModel.allSpirits
+
+    var showParentPickerForSlot by remember { mutableStateOf<Int?>(null) } // 1 for A, 2 for B
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(top = 12.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Top banner
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant),
+            border = androidx.compose.foundation.BorderStroke(1.dp, GoldSecondary.copy(alpha = 0.4f))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(text = "☯", fontSize = 18.sp, color = GoldLight)
+                    Text(text = "太虚育灵鼎 · 血脉化生", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    text = "以两尊同源或互生灵宠为亲代，投入造化鼎中推演灵胎。五行相生可激发出奇迹变异，诞下绝品神兽血脉！",
+                    color = TextSecondary,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
+            }
+        }
+
+        // Two Parent Slots
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Parent A
+            ParentSlotCard(
+                slotTitle = "亲代【阴】位",
+                spirit = parentA,
+                onSelectClick = { showParentPickerForSlot = 1 },
+                onClearClick = { viewModel.setBreedingParentA(null) },
+                modifier = Modifier.weight(1f),
+                testTag = "parent_slot_a"
+            )
+
+            // Cauldron symbol in middle
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterVertically)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(InkCard)
+                    .border(1.dp, GoldLight.copy(alpha = 0.5f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "⇌", color = GoldLight, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+
+            // Parent B
+            ParentSlotCard(
+                slotTitle = "亲代【阳】位",
+                spirit = parentB,
+                onSelectClick = { showParentPickerForSlot = 2 },
+                onClearClick = { viewModel.setBreedingParentB(null) },
+                modifier = Modifier.weight(1f),
+                testTag = "parent_slot_b"
+            )
+        }
+
+        // Elemental Resonance Preview
+        if (parentA != null && parentB != null) {
+            val resTitle = when {
+                parentA?.element == parentB?.element -> "【同脉归元】两相契合，血脉纯化！"
+                else -> "【五行交感】阴阳化生，极易催生奇珍变异！"
+            }
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = InkCard),
+                border = androidx.compose.foundation.BorderStroke(1.dp, JadePrimary.copy(alpha = 0.5f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(text = "✨", fontSize = 16.sp)
+                    Column {
+                        Text(text = resTitle, color = JadeLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "亲代属性：${parentA?.element?.title} + ${parentB?.element?.title}，可能遗传双方至高神通！",
+                            color = TextSecondary,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        // Elixir Catalyst Selector
+        Text(text = "【投入育灵灵药】", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        val elixirs = listOf(
+            Triple("无", "基础育灵", "+5% 变异率"),
+            Triple("洗髓丹", "凝神粹骨", "+15% 变异率"),
+            Triple("融灵草", "天地灵葩", "+25% 变异率"),
+            Triple("帝流浆", "万妖圣露", "+40% 极品异化")
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            elixirs.forEach { (name, sub, boost) ->
+                val isSelected = selectedElixir == name
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { viewModel.setSelectedElixir(name) },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isSelected) GoldSecondary.copy(alpha = 0.2f) else InkSurfaceVariant
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (isSelected) GoldLight else InkBorder
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = name,
+                            color = if (isSelected) GoldLight else TextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = boost,
+                            color = if (isSelected) JadeLight else TextTertiary,
+                            fontSize = 9.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        // Action button
+        Button(
+            onClick = { viewModel.runBreedingSimulation() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("btn_run_breeding"),
+            enabled = parentA != null && parentB != null && !isBreeding,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = GoldDark,
+                disabledContainerColor = InkBorder
+            )
+        ) {
+            if (isBreeding) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = InkBlack,
+                    strokeWidth = 2.dp
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "造化鼎引动天地灵气中...", color = InkBlack, fontSize = 13.sp)
+            } else {
+                Text(
+                    text = "起鼎 · 开启育灵推演",
+                    color = if (parentA != null && parentB != null) InkBlack else TextTertiary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        // Breeding Result Display
+        outcome?.let { res ->
+            val child = res.mutationOffspring ?: res.child
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("breeding_result_card"),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = InkCardElevated),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.5.dp,
+                    if (res.isMutated) CinnabarLight else GoldLight
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (res.isMutated) CinnabarTertiary.copy(alpha = 0.3f) else JadePrimary.copy(alpha = 0.2f)
+                    ) {
+                        Text(
+                            text = if (res.isMutated) "⚡【极品天地变异降世！】" else "🌟【太虚育灵成功】",
+                            color = if (res.isMutated) CinnabarLight else JadeLight,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(child.element.color.copy(alpha = 0.5f), InkSurface)
+                                )
+                            )
+                            .border(1.5.dp, child.rarity.color, RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = child.iconEmoji, fontSize = 32.sp)
+                    }
+
+                    Text(
+                        text = child.name,
+                        color = TextPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ElementBadge(element = child.element)
+                        RarityBadge(rarity = child.rarity)
+                    }
+
+                    Divider(color = InkBorder)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceAround
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(text = "天资潜能", color = TextSecondary, fontSize = 10.sp)
+                            Text(text = "${res.ivScore} / 100", color = GoldLight, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(text = "共鸣象位", color = TextSecondary, fontSize = 10.sp)
+                            Text(text = res.resonanceTitle, color = JadeLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    if (res.inheritedSkills.isNotEmpty()) {
+                        Text(
+                            text = "继承血脉神通: ${res.inheritedSkills.joinToString("、")}",
+                            color = TextSecondary,
+                            fontSize = 11.sp
+                        )
+                    }
+
+                    Text(
+                        text = "✓ 该幼灵已正式缔结仙契，收录进万灵谱与灵兽录！",
+                        color = JadeLight,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+    }
+
+    // Modal Sheet to pick a Parent Spirit
+    if (showParentPickerForSlot != null) {
+        val slot = showParentPickerForSlot!!
+        ModalBottomSheet(
+            onDismissRequest = { showParentPickerForSlot = null },
+            containerColor = InkSurface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "选择亲代灵宠 (位阶: ${if (slot == 1) "阴位" else "阳位"})",
+                    color = TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 400.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(allSpirits) { spirit ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (slot == 1) viewModel.setBreedingParentA(spirit)
+                                    else viewModel.setBreedingParentB(spirit)
+                                    showParentPickerForSlot = null
+                                },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(text = spirit.iconEmoji, fontSize = 24.sp)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = spirit.name, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Text(text = spirit.title, color = TextSecondary, fontSize = 11.sp)
+                                }
+                                ElementBadge(element = spirit.element, showLabel = false)
+                                RarityBadge(rarity = spirit.rarity)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ParentSlotCard(
+    slotTitle: String,
+    spirit: SpiritPet?,
+    onSelectClick: () -> Unit,
+    onClearClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String
+) {
+    Card(
+        modifier = modifier
+            .testTag(testTag)
+            .height(130.dp)
+            .clickable(onClick = onSelectClick),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (spirit != null) InkCard else InkSurfaceVariant
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (spirit != null) JadePrimary.copy(alpha = 0.5f) else InkBorder
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(text = slotTitle, color = GoldLight, fontSize = 10.sp)
+            Spacer(modifier = Modifier.height(4.dp))
+            if (spirit != null) {
+                Text(text = spirit.iconEmoji, fontSize = 28.sp)
+                Text(
+                    text = spirit.name,
+                    color = TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${spirit.element.glyph} · ${spirit.rarity.title}",
+                    color = spirit.element.color,
+                    fontSize = 10.sp
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.AddCircleOutline,
+                    contentDescription = "选择灵兽",
+                    tint = TextTertiary,
+                    modifier = Modifier.size(28.dp)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(text = "点击选取亲代", color = TextTertiary, fontSize = 11.sp)
+            }
+        }
+    }
+}
