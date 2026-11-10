@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.CapturedPetEntity
 import com.example.ui.components.ElementBadge
 import com.example.ui.components.RarityBadge
+import com.example.ui.components.ShanHaiSpiritPortrait
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.WanlingViewModel
 
@@ -214,21 +215,13 @@ fun MyCollectionScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            // Avatar
-                            Box(
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        Brush.radialGradient(
-                                            listOf(spirit.element.color.copy(alpha = 0.35f), InkSurface)
-                                        )
-                                    )
-                                    .border(1.dp, spirit.rarity.color.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(text = spirit.iconEmoji, fontSize = 28.sp)
-                            }
+                            // Bespoke Shan Hai Jing Portrait
+                            ShanHaiSpiritPortrait(
+                                spirit = spirit,
+                                size = 56.dp,
+                                isMutated = pet.isMutatedVariant,
+                                showSealStamp = true
+                            )
 
                             // Details
                             Column(

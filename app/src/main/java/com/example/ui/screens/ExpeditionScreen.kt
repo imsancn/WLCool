@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.CapturedPetEntity
 import com.example.data.model.ExpeditionQuest
 import com.example.ui.components.ElementBadge
+import com.example.ui.components.ShanHaiSpiritPortrait
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.WanlingViewModel
 import kotlinx.coroutines.delay
@@ -124,7 +125,13 @@ fun ExpeditionScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(text = spirit?.iconEmoji ?: "🐾", fontSize = 22.sp)
+                                    if (spirit != null) {
+                                        ShanHaiSpiritPortrait(
+                                            spirit = spirit,
+                                            size = 40.dp,
+                                            isMutated = pet.isMutatedVariant
+                                        )
+                                    }
                                     Column {
                                         Text(
                                             text = pet.customNickname,
@@ -345,7 +352,11 @@ fun ExpeditionScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Text(text = spirit.iconEmoji, fontSize = 24.sp)
+                                        ShanHaiSpiritPortrait(
+                                            spirit = spirit,
+                                            size = 42.dp,
+                                            isMutated = pet.isMutatedVariant
+                                        )
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = pet.customNickname,

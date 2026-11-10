@@ -11,6 +11,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +38,8 @@ fun SpiritDetailBottomSheet(
     onDismiss: () -> Unit,
     onAttemptCapture: (Boolean) -> Unit
 ) {
+    var previewMutatedForm by remember(spirit.id) { mutableStateOf(false) }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = InkSurface,
@@ -49,52 +55,29 @@ fun SpiritDetailBottomSheet(
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header: Avatar, Name, Pinyin, Element, Rarity
+            // Shan Hai Jing Dark-Gold Heavy-Color Ink Scroll Hero Portrait
+            ShanHaiSpiritHeroScroll(
+                spirit = spirit,
+                isMutated = previewMutatedForm,
+                onToggleMutatedPreview = { previewMutatedForm = !previewMutatedForm }
+            )
+
+            // Element & Rarity Badges Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    spirit.element.color.copy(alpha = 0.45f),
-                                    InkCard
-                                )
-                            )
-                        )
-                        .border(1.5.dp, spirit.rarity.color, RoundedCornerShape(16.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = spirit.iconEmoji, fontSize = 36.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ElementBadge(element = spirit.element)
+                    RarityBadge(rarity = spirit.rarity)
                 }
-
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = spirit.pinyin,
-                        color = TextTertiary,
-                        fontSize = 11.sp
-                    )
-                    Text(
-                        text = spirit.name,
-                        color = TextPrimary,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = spirit.title,
-                        color = GoldLight,
-                        fontSize = 12.sp
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ElementBadge(element = spirit.element)
-                        RarityBadge(rarity = spirit.rarity)
-                    }
-                }
+                Text(
+                    text = if (previewMutatedForm) "状态：造化异化真身" else "状态：山海原典法相",
+                    color = if (previewMutatedForm) CinnabarLight else GoldLight,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             // Combat power banner
@@ -143,63 +126,121 @@ fun SpiritDetailBottomSheet(
                 AttributeRow("灵慧 (SP)", spirit.baseSpiritualPower, 600, ElementThunder)
             }
 
-            // Divine Skills
-            Text(text = "【天赋神通与血脉】", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            // Divine Skills (4-Tier Innate Divine Skills + Law Domain + SealGlyph)
+            Text(text = "【四阶本命神通与法则灵域】", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 spirit.divineSkills.forEach { skill ->
+                    val isDomain = skill.type == "法则灵域"
+                    val isUltimate = skill.type == "本命绝技"
                     Card(
                         shape = RoundedCornerShape(10.dp),
-                        colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant)
+                        colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant),
+                        border = androidx.compose.foundation.BorderStroke(
+                            width = 1.dp,
+                            color = when {
+                                isDomain -> spirit.element.color.copy(alpha = 0.55f)
+                                isUltimate -> GoldSecondary.copy(alpha = 0.55f)
+                                else -> InkBorder
+                            }
+                        )
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            // Ancient Seal-Script Cinnabar Stamp
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(InkBlack)
+                                    .border(1.5.dp, CinnabarLight, RoundedCornerShape(7.dp))
+                                    .padding(2.dp)
+                                    .border(0.8.dp, GoldLight.copy(alpha = 0.8f), RoundedCornerShape(5.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = skill.sealGlyph,
+                                    color = GoldLight,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = GoldSecondary.copy(alpha = 0.2f)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = if (isDomain) CinnabarTertiary.copy(alpha = 0.28f) else GoldSecondary.copy(alpha = 0.2f)
+                                        ) {
+                                            Text(
+                                                text = skill.type,
+                                                color = if (isDomain) CinnabarLight else GoldLight,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                            )
+                                        }
                                         Text(
-                                            text = skill.type,
-                                            color = GoldLight,
-                                            fontSize = 10.sp,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                            text = skill.name,
+                                            color = TextPrimary,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold
                                         )
                                     }
-                                    Text(
-                                        text = skill.name,
-                                        color = TextPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = JadePrimary.copy(alpha = 0.18f)
+                                    ) {
+                                        Text(
+                                            text = skill.pattern.label,
+                                            color = JadeLight,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
-                                if (skill.manaCost > 0) {
+                                Text(
+                                    text = skill.description,
+                                    color = TextSecondary,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
                                     Text(
-                                        text = "消耗: ${skill.manaCost}灵气 · CD: ${skill.cooldownTurns}回合",
-                                        color = TextSecondary,
-                                        fontSize = 10.sp
+                                        text = "弹道形态：${skill.pattern.badgeDesc}",
+                                        color = GoldLight.copy(alpha = 0.85f),
+                                        fontSize = 9.sp
                                     )
-                                } else {
-                                    Text(text = "被动常驻", color = JadeLight, fontSize = 10.sp)
+                                    if (skill.manaCost > 0) {
+                                        Text(
+                                            text = "消耗 ${skill.manaCost}灵气 · CD ${skill.cooldownTurns}回合",
+                                            color = TextTertiary,
+                                            fontSize = 9.sp
+                                        )
+                                    } else {
+                                        Text(text = "被动血脉常驻", color = JadeLight, fontSize = 9.sp)
+                                    }
                                 }
                             }
-                            Text(
-                                text = skill.description,
-                                color = TextSecondary,
-                                fontSize = 11.sp,
-                                lineHeight = 16.sp
-                            )
                         }
                     }
                 }

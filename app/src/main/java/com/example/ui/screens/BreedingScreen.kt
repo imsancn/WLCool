@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.SpiritPet
 import com.example.ui.components.ElementBadge
 import com.example.ui.components.RarityBadge
+import com.example.ui.components.ShanHaiSpiritPortrait
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.WanlingViewModel
 
@@ -265,20 +266,12 @@ fun BreedingScreen(
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(child.element.color.copy(alpha = 0.5f), InkSurface)
-                                )
-                            )
-                            .border(1.5.dp, child.rarity.color, RoundedCornerShape(16.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = child.iconEmoji, fontSize = 32.sp)
-                    }
+                    ShanHaiSpiritPortrait(
+                        spirit = res.child,
+                        size = 76.dp,
+                        isMutated = res.isMutated,
+                        showSealStamp = true
+                    )
 
                     Text(
                         text = child.name,
@@ -369,7 +362,11 @@ fun BreedingScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(text = spirit.iconEmoji, fontSize = 24.sp)
+                                ShanHaiSpiritPortrait(
+                                    spirit = spirit,
+                                    size = 42.dp,
+                                    isMutated = false
+                                )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(text = spirit.name, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                     Text(text = spirit.title, color = TextSecondary, fontSize = 11.sp)
@@ -418,7 +415,13 @@ fun ParentSlotCard(
             Text(text = slotTitle, color = GoldLight, fontSize = 10.sp)
             Spacer(modifier = Modifier.height(4.dp))
             if (spirit != null) {
-                Text(text = spirit.iconEmoji, fontSize = 28.sp)
+                ShanHaiSpiritPortrait(
+                    spirit = spirit,
+                    size = 48.dp,
+                    isMutated = false,
+                    showSealStamp = true
+                )
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = spirit.name,
                     color = TextPrimary,

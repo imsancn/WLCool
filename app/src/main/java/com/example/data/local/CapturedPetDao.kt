@@ -37,4 +37,25 @@ interface CapturedPetDao {
 
     @Query("UPDATE captured_pets SET formationSlot = :slot WHERE id = :id")
     suspend fun setFormationSlot(id: Long, slot: Int)
+
+    @Query("SELECT * FROM agent_doctrines ORDER BY eloRating DESC")
+    fun getAllDoctrines(): Flow<List<AgentDoctrineEntity>>
+
+    @Query("SELECT * FROM agent_doctrines WHERE spiritId = :spiritId LIMIT 1")
+    suspend fun getDoctrineBySpiritId(spiritId: String): AgentDoctrineEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDoctrine(doctrine: AgentDoctrineEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertDoctrinesIfAbsent(doctrines: List<AgentDoctrineEntity>)
+
+    @Query("SELECT * FROM autonomous_logs ORDER BY timestamp DESC LIMIT 60")
+    fun getRecentAutonomousLogs(): Flow<List<AutonomousLogEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAutonomousLog(log: AutonomousLogEntity)
+
+    @Query("DELETE FROM autonomous_logs WHERE id NOT IN (SELECT id FROM autonomous_logs ORDER BY timestamp DESC LIMIT 100)")
+    suspend fun pruneOldLogs()
 }

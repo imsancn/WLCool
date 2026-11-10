@@ -22,9 +22,10 @@ object DefaultSpiritsData {
             iconEmoji = "🐉",
             lore = "《山海经·大荒东经》载：应龙处南极，杀蚩尤与夸父，不得复上。生双翼，鳞身脊棘，头大而长，吻尖鼻丰，能蓄水覆海，振翼则云雨大兴，为太古创世之神龙。",
             divineSkills = listOf(
-                DivineSkill("九霄御雨", "主动神通", 75, 3, "召唤漫天玄溟暴雨，对敌全阵造成260%水系道法伤害并附带迟滞气劲。"),
-                DivineSkill("应龙真灵", "被动血脉", 0, 0, "出战时己方全体水系与雷系神通威能提升25%，免疫一切水火逆乱诅咒。"),
-                DivineSkill("洪荒翼天斩", "本命绝技", 120, 5, "展开垂天神翼撕裂苍穹，无视敌方40%防御，造成毁灭性金水两相贯穿打击。")
+                DivineSkill("九霄御雨", "主动神通", 75, 3, "召唤漫天玄溟暴雨扇面齐射，对敌阵造成260%水系道法伤害并附带迟滞气劲。", "溟", SkillTrajectoryPattern.FAN_SCATTER),
+                DivineSkill("应龙真灵", "被动血脉", 0, 0, "展翼化影瞬移，己方水雷威能提升25%，受到致命锁定可踏浪横移。", "龙", SkillTrajectoryPattern.BLINK_STEP),
+                DivineSkill("洪荒翼天斩", "本命绝技", 120, 5, "展开垂天神翼撕裂苍穹，降下「敕水」古篆巨印，无视敌方40%防御。", "敕", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("太虚溟海界", "法则灵域", 95, 4, "展开半径300尺的太古溟海墨域，域内敌方移速降低35%并持续承受水雷侵蚀，己方每秒恢复气血。", "渊", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("幼角螭", "腾云角龙", "金翅应龙", "混元太虚应龙神君"),
             mutationVariantName = "玄渊魔翼应龙",
@@ -48,9 +49,10 @@ object DefaultSpiritsData {
             iconEmoji = "🔥",
             lore = "位列天之四灵之南方宿神，执掌三界南明离火。羽若赤金流霞，啼鸣能净化万魔邪祟，火羽落地化为不灭仙灵之焰。",
             divineSkills = listOf(
-                DivineSkill("南明离火印", "主动神通", 80, 2, "降下九道焚世火柱，引燃敌阵，每回合造成持续真火灼烧。"),
-                DivineSkill("涅槃真息", "被动血脉", 0, 0, "受到致命伤害时必定触发浴火重生，恢复50%生命并提升50%攻击力（每场限一次）。"),
-                DivineSkill("万羽焚天劫", "本命绝技", 110, 4, "舒展千万神炎火羽，遮天蔽日扫荡八荒，爆破敌方全体护盾。")
+                DivineSkill("南明离火羽", "主动神通", 80, 2, "振翅齐射五道赤金火羽扇面轰击，引燃敌阵造成持续真火灼烧。", "炎", SkillTrajectoryPattern.FAN_SCATTER),
+                DivineSkill("涅槃真息", "被动血脉", 0, 0, "浴火化虹瞬移拉扯，受到重创时触发南明火盾并瞬间折跃脱战。", "生", SkillTrajectoryPattern.BLINK_STEP),
+                DivineSkill("万羽焚天劫", "本命绝技", 110, 4, "舒展千万神炎火羽，凝聚「焚天」朱砂巨印轰碎敌方全体护盾。", "焚", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("南明焚天域", "法则灵域", 95, 4, "在大地铺开赤金离火画卷，域内持续爆燃朱砂墨火，大幅灼烧敌方并提升己方30%暴击威能。", "烬", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("灵火雀", "赤霞鸟", "南明朱雀", "纯阳九劫焚天朱雀"),
             mutationVariantName = "幽冥苍炎朱雀",
@@ -74,9 +76,10 @@ object DefaultSpiritsData {
             iconEmoji = "🐅",
             lore = "主掌西方七宿与天下兵戈杀伐，通体霜雪纯白，毛覆太白精金之气。虎啸生狂风，金爪裂万仞神兵，威震妖邪不敢近。",
             divineSkills = listOf(
-                DivineSkill("破军金芒爪", "主动神通", 60, 2, "挥出三道庚金破天罡气，对敌方单体造成350%物理穿透绝杀。"),
-                DivineSkill("白虎啸煞", "被动血脉", 0, 0, "进场怒吼震慑敌方，削弱敌方全体20%防御与抗性。"),
-                DivineSkill("太白杀伐阵", "本命绝技", 100, 4, "引动西方金星煞气，暴击伤害提升100%，连击次数翻倍。")
+                DivineSkill("破军金芒爪", "主动神通", 60, 2, "挥出高速贯穿庚金剑芒，对敌方目标造成350%物理穿透绝杀。", "斩", SkillTrajectoryPattern.PIERCING_LANCE),
+                DivineSkill("白虎啸煞冲", "被动血脉", 0, 0, "化作庚金白虹霸体冲锋切入敌阵，震碎敌方20%护甲与抗性。", "煞", SkillTrajectoryPattern.SAVAGE_CHARGE),
+                DivineSkill("太白杀伐印", "本命绝技", 100, 4, "引动西方太白金星煞气，降下「诛仙」古篆金印，暴击伤害提升100%。", "诛", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("太白庚金杀阵", "法则灵域", 90, 4, "展开肃杀剑域，域内刀光金纹纵横交错，每秒自动切割敌方并撕裂护盾。", "伐", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("雪牙虎崽", "破军战虎", "庚金白虎", "九天杀伐白虎真君"),
             mutationVariantName = "紫电天煞白虎",
@@ -100,9 +103,10 @@ object DefaultSpiritsData {
             iconEmoji = "🐢",
             lore = "位列四象北方玄天，龟蛇两相缠绕合体，背负北斗七星真图。其重如不周天柱，定四海狂澜，为仙界防御至高象征。",
             divineSkills = listOf(
-                DivineSkill("太阴冥水障", "主动神通", 70, 3, "展开玄武真甲护界，吸收己方全体所受60%伤害并转化为治疗。"),
-                DivineSkill("龟蛇合德", "被动血脉", 0, 0, "免伤率提升35%，反弹受到的物理与法术反震20%。"),
-                DivineSkill("镇海通天柱", "本命绝技", 115, 5, "定住四海八荒，净化己方全体异常，同时令敌方全体无法使用神通2回合。")
+                DivineSkill("玄蛇冥水弹", "主动神通", 70, 3, "玄蛇吐出锁定神魂的北极玄水灵珠，命中后转化为自身厚重真甲护盾。", "御", SkillTrajectoryPattern.HOMING_ORB),
+                DivineSkill("龟蛇合德", "被动血脉", 0, 0, "不动如山，免伤率提升35%，受击时自动反震一道北斗水墨波纹。", "磐", SkillTrajectoryPattern.SAVAGE_CHARGE),
+                DivineSkill("镇海通天柱", "本命绝技", 115, 5, "祭出北斗七星「镇」字古篆神印定住四海八荒，令敌方陷入凝滞。", "鎮", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("归墟玄冥界", "法则灵域", 100, 5, "召来北极归墟黑水法阵，域内己方获得巨额玄甲庇护，敌方攻速与移速骤降。", "玄", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("黑水灵龟", "溟海重甲龟", "沧海玄武", "真武极天荡魔玄武"),
             mutationVariantName = "幽罗冥蛇玄武",
@@ -126,9 +130,10 @@ object DefaultSpiritsData {
             iconEmoji = "🦚",
             lore = "《山海经》记载女床之山有鸟焉，其状如翟而五彩文，名曰鸾鸟，见则天下安宁。常侍立于西王母左右，衔仙草仙药济度苍生。",
             divineSkills = listOf(
-                DivineSkill("青木回春歌", "主动神通", 50, 2, "鸣奏仙律，瞬间恢复己方生命百分比最低者40%气血并持续疗愈。"),
-                DivineSkill("灵风拂尘", "被动血脉", 0, 0, "行动后净化己方一名伙伴的所有负面状态，并提速15%。"),
-                DivineSkill("瑶池降甘霖", "本命绝技", 95, 4, "漫天碧羽洒落瑶池仙露，使全体获得护体仙光，下一次受到攻击必定回避。")
+                DivineSkill("翠羽灵风引", "主动神通", 50, 2, "射出自动追踪的五彩青鸾灵羽，打击敌方同时为自身回春疗愈。", "风", SkillTrajectoryPattern.HOMING_ORB),
+                DivineSkill("灵风拂尘步", "被动血脉", 0, 0, "乘瑶池仙风瞬移折跃，净化自身负面状态并留下青碧残影。", "仙", SkillTrajectoryPattern.BLINK_STEP),
+                DivineSkill("瑶池降甘霖", "本命绝技", 95, 4, "漫天碧羽洒落瑶池仙露，凝成「春生」宝印轰击敌方并赋予己方护体仙光。", "春", SkillTrajectoryPattern.FAN_SCATTER),
+                DivineSkill("昆仑瑶池域", "法则灵域", 85, 4, "展开青木长生画卷，域内百草丰茂，己方气血高速回复且闪避率提升25%。", "生", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("雏青羽", "鸣风青灵", "青鸾灵仙", "九天金羽瑶池青鸾"),
             mutationVariantName = "翡翠风灵玄鸾",
@@ -152,9 +157,10 @@ object DefaultSpiritsData {
             iconEmoji = "⚡",
             lore = "状如牛，苍身而无角，一足，出入水则必风雨，其光如日月，其声如雷，其名曰夔。黄帝伐蚩尤，得此兽剥皮为鼓，声闻五百里。",
             divineSkills = listOf(
-                DivineSkill("震天雷鼓吼", "主动神通", 65, 3, "发出裂天神吼，敌方全体50%概率陷入眩晕麻痹1回合。"),
-                DivineSkill("引雷淬甲", "被动血脉", 0, 0, "每次受到雷系或法术伤害，自身防御与攻击力叠加8%，最高可叠5层。"),
-                DivineSkill("九天霹雳破", "本命绝技", 100, 4, "以独足践踏大地，引天雷破地而出，造成大范围真实雷法轰击。")
+                DivineSkill("震天雷鼓吼", "主动神通", 65, 3, "发出裂天神吼，贯穿雷音直击敌方，令目标麻痹迟滞。", "震", SkillTrajectoryPattern.PIERCING_LANCE),
+                DivineSkill("独足踏雷冲", "被动血脉", 0, 0, "独足挟日月雷光悍然冲锋，每次受击叠加8%雷甲防御与攻击。", "踏", SkillTrajectoryPattern.SAVAGE_CHARGE),
+                DivineSkill("九天霹雳破", "本命绝技", 100, 4, "引九天紫霄神雷化作「雷罚」古篆大印轰顶，造成大范围真实雷法重创。", "雷", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("流波雷泽界", "法则灵域", 90, 4, "化沙盘为太古雷泽，域内雷电水墨交织，持续麻痹敌方并削减其法力。", "霆", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("一足灵犊", "踏浪青夔", "九霄夔牛", "太古雷泽真圣夔牛"),
             mutationVariantName = "幽冥赤血夔牛",
@@ -178,9 +184,10 @@ object DefaultSpiritsData {
             iconEmoji = "🦊",
             lore = "《山海经》云：青丘之山有兽焉，其状如狐而九尾，其音如婴儿，能食人，食者不蛊。九尾聚天地灵粹，善惑人心智，吐三昧天火。",
             divineSkills = listOf(
-                DivineSkill("青丘幻魅舞", "主动神通", 55, 2, "魅惑敌方攻击最高的目标，使其转向攻击自身同伴1回合。"),
-                DivineSkill("灵狐九命", "被动血脉", 0, 0, "受到攻击时有30%几率留下一具幻影替身，本体免疫本次伤害。"),
-                DivineSkill("天火九尾劫", "本命绝技", 90, 4, "九尾齐舒喷吐九道三昧灵火，对随机敌方连击9次，每次造成高额法伤。")
+                DivineSkill("青丘幻魅火", "主动神通", 55, 2, "吐出勾魂摄魄的追踪妖火灵珠，扰乱敌方心神与走位。", "魅", SkillTrajectoryPattern.HOMING_ORB),
+                DivineSkill("灵狐九命步", "被动血脉", 0, 0, "在原地留下一道妖火水墨残影替身，本体瞬移至安全侧翼。", "幻", SkillTrajectoryPattern.BLINK_STEP),
+                DivineSkill("天火九尾劫", "本命绝技", 90, 4, "九尾齐舒扇面狂泻九道三昧天火，伴随「九尾」朱砂古印灼穿敌阵。", "惑", SkillTrajectoryPattern.FAN_SCATTER),
+                DivineSkill("青丘幻月域", "法则灵域", 85, 4, "展开桃花妖火幻境，域内敌方命中率大幅下降且持续承受三昧心火灼烧。", "妖", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("白面灵狐", "三尾幻狐", "六尾仙狐", "青丘九尾天仙帝狐"),
             mutationVariantName = "月华霜白九尾",
@@ -204,9 +211,10 @@ object DefaultSpiritsData {
             iconEmoji = "🦄",
             lore = "白民之国有乘黄，其状如狐，其背上有角，乘之寿二千岁。天生通达寿数长生之道，性情温良，遇仁者方才现身。",
             divineSkills = listOf(
-                DivineSkill("延年益寿咒", "主动神通", 45, 2, "为友军全员施加祥瑞护盾，并提高20%最大生命上限。"),
-                DivineSkill("福泽万民", "被动血脉", 0, 0, "出战时队伍内所有灵宠获得的战斗经验与寿元翻倍。"),
-                DivineSkill("祥角破障光", "本命绝技", 85, 3, "背角绽放破厄金芒，消除全场所有迷雾与混乱状态。")
+                DivineSkill("延年瑞气波", "主动神通", 45, 2, "释放追踪祥瑞金芒冲击敌方，同时为自身凝聚长生护盾。", "瑞", SkillTrajectoryPattern.HOMING_ORB),
+                DivineSkill("福泽万民步", "被动血脉", 0, 0, "脚踏紫薇祥云化影瞬移，气血低于半数时自动恢复寿元气血。", "寿", SkillTrajectoryPattern.BLINK_STEP),
+                DivineSkill("祥角破障光", "本命绝技", 85, 3, "背上双角绽放破厄金芒，化作「永昌」古篆大印贯通全场。", "昌", SkillTrajectoryPattern.PIERCING_LANCE),
+                DivineSkill("白民长生域", "法则灵域", 80, 4, "铺开紫薇瑞气法阵，域内持续转化为厚土长生真气，大幅提升护盾与防御。", "佑", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("角狐幼仔", "灵角瑞兽", "乘黄仙兽", "太极增寿乘黄神尊"),
             mutationVariantName = "紫薇帝气乘黄",
@@ -230,9 +238,10 @@ object DefaultSpiritsData {
             iconEmoji = "🦅",
             lore = "其状如鹤，一足，赤文青质而白喙，名曰毕方，其鸣自叫也，见则其邑有讹火。虽是木精，却好操纵自然灵火。",
             divineSkills = listOf(
-                DivineSkill("木火燎原", "主动神通", 50, 2, "引动草木之气催化烈火，对前排造成木火双系混合道法打击。"),
-                DivineSkill("火羽疾行", "被动血脉", 0, 0, "处于灼烧或林地环境时，自身速度与闪避率提高25%。"),
-                DivineSkill("焚林惊风破", "本命绝技", 85, 3, "振起灼热飓风扫荡前列，削减目标25%木系抗性。")
+                DivineSkill("木火燎原羽", "主动神通", 50, 2, "扇面齐射三道青质赤文火羽，造成木火双系混合打击。", "讹", SkillTrajectoryPattern.FAN_SCATTER),
+                DivineSkill("火羽疾行", "被动血脉", 0, 0, "单足点地借风火瞬移，闪避率与移动速度提高25%。", "疾", SkillTrajectoryPattern.BLINK_STEP),
+                DivineSkill("焚林惊风破", "本命绝技", 85, 3, "白喙长鸣振起灼热飓风，降下「燎原」古篆印记焚毁敌方防线。", "燎", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("章峨讹火域", "法则灵域", 80, 4, "引动草木精华化作碧火灵域，域内敌方持续受到木火双重灼伤。", "燃", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("青斑雏", "单足火鹤", "毕方神鸟", "南极焚天毕方真君"),
             mutationVariantName = "玄金铁羽毕方",
@@ -256,9 +265,10 @@ object DefaultSpiritsData {
             iconEmoji = "🧜‍♀️",
             lore = "南海水有鲛人，水居如鱼，不废织绩，其眼泣则能出珠。善弹水音仙乐，其声曼妙凄清，可平息暴戾海兽之狂怒。",
             divineSkills = listOf(
-                DivineSkill("碧海潮生曲", "主动神通", 45, 2, "抚琴吟唱海之仙音，使敌方全体命中率下降30%，己方获得持续治疗。"),
-                DivineSkill("泣泪成珠", "被动血脉", 0, 0, "战斗结束后必定额外掉落1~3枚灵珠与灵石。"),
-                DivineSkill("沧浪水华壁", "本命绝技", 80, 3, "凝聚万斛海水化为天幕水盾，化解单次致死道法。")
+                DivineSkill("泣泪灵珠引", "主动神通", 45, 2, "化泪为三枚追踪沧海明珠飞射敌方，降低其命中率并回哺自身。", "珠", SkillTrajectoryPattern.HOMING_ORB),
+                DivineSkill("碧波游鱼步", "被动血脉", 0, 0, "鱼尾摆动在波涛水墨间瞬移滑行，化解单次近身突袭。", "澜", SkillTrajectoryPattern.BLINK_STEP),
+                DivineSkill("沧浪水华壁", "本命绝技", 80, 3, "抚琴吟唱海之仙音，凝成「潮音」真言法印震退敌方并生成水幕护盾。", "潮", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("南海珊瑚水榭", "法则灵域", 80, 4, "展开碧海琴音水墨灵域，域内友方持续沐浴甘霖回血，敌方陷入迷魂迟缓。", "歌", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("小鲛奴", "碧波鲛女", "鲛人织姬", "南海玄溟鲛人王姬"),
             mutationVariantName = "幽深血月鲛女",
@@ -282,9 +292,10 @@ object DefaultSpiritsData {
             iconEmoji = "🐋",
             lore = "《庄子·逍遥游》：北冥有鱼，其名为鲲。鲲之大，不知其几千里也；化而为鸟，其名为鹏。水击三千里，抟扶摇而上者九万里。",
             divineSkills = listOf(
-                DivineSkill("吞天化溟", "主动神通", 85, 3, "化为巨鲲张口吞吸天地灵气，削弱敌方全体30点灵力并补充自身。"),
-                DivineSkill("扶摇九万里", "被动血脉", 0, 0, "每次受到攻击时瞬间跃入虚空，50%概率完全避开该次攻击。"),
-                DivineSkill("垂天之翼绝击", "本命绝技", 120, 5, "化为巨鹏遮蔽天日俯冲轰击，对敌全阵造成320%风木道法毁灭打击。")
+                DivineSkill("扶摇风刃裂", "主动神通", 85, 3, "巨翼扇出五道九万里罡风刃扇面席卷，吞吸敌方灵力补充自身。", "鲲", SkillTrajectoryPattern.FAN_SCATTER),
+                DivineSkill("扶摇九万里", "被动血脉", 0, 0, "化鹏跃入太虚瞬移，50%概率完全避开攻击并留下北冥阴阳残影。", "逍", SkillTrajectoryPattern.BLINK_STEP),
+                DivineSkill("垂天之翼绝击", "本命绝技", 120, 5, "化为巨鹏遮蔽天日俯冲轰击，降下「北冥」古篆天印造成320%毁灭打击。", "鹏", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("北冥扶摇墟", "法则灵域", 100, 5, "展开阴阳鲲鹏漩涡领域，将域内敌方持续牵引减速并撕裂护甲，自身攻速暴涨。", "冥", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("北冥游鱼", "巨鲲", "大鹏鸟", "太虚造化逍遥鲲鹏"),
             mutationVariantName = "金翅裂空大鹏",
@@ -308,9 +319,10 @@ object DefaultSpiritsData {
             iconEmoji = "🐕",
             lore = "具虎头、犀角、犬耳、龙身、狮尾、麒麟足之二十四全相。伏地即可知三界万物之言语、辨四海人妖之善恶、听通天彻地之秘闻。",
             divineSkills = listOf(
-                DivineSkill("伏地知真", "主动神通", 50, 2, "识破敌方一切隐匿、伪装与护盾，令其下回合受到伤害增加40%。"),
-                DivineSkill("明心鉴鬼", "被动血脉", 0, 0, "己方全员对幽魂、阴煞、亡灵类敌人造成的道伤提高35%。"),
-                DivineSkill("镇魂冥吼", "本命绝技", 95, 4, "发出摄魂怒音，重创敌方法力灵海并强行驱散增益。")
+                DivineSkill("伏地知真波", "主动神通", 50, 2, "释放锁定因果的破妄金瞳音波，识破护盾令目标下回合受创加深40%。", "辨", SkillTrajectoryPattern.HOMING_ORB),
+                DivineSkill("麒麟踏冥冲", "被动血脉", 0, 0, "顶起独犀角霸体突进，对幽魂阴煞及妄动之敌造成额外35%道伤。", "正", SkillTrajectoryPattern.SAVAGE_CHARGE),
+                DivineSkill("镇魂冥吼印", "本命绝技", 95, 4, "发出摄魂怒音，化作「明镜」古篆法印轰击敌方灵海并强行驱散护盾。", "諦", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("森罗辨真界", "法则灵域", 85, 4, "伏地展开地藏听音法阵，域内敌方一切闪避失效且每秒承受镇魂音波。", "審", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("犬耳灵童", "辨真灵兽", "幽冥谛听", "地藏度世大愿谛听"),
             mutationVariantName = "金瞳通幽谛听",
@@ -334,8 +346,10 @@ object DefaultSpiritsData {
             iconEmoji = "🦌",
             lore = "《山海经》：有兽焉，其状如马而白首，其文如虎而赤尾，其音如谣，其名曰鹿蜀，佩之宜子孙。性情温和，踏草无痕。",
             divineSkills = listOf(
-                DivineSkill("踏草轻踏", "主动神通", 35, 1, "轻灵蹄踏，为前锋提供20%行动速度加成。"),
-                DivineSkill("如谣仙音", "被动血脉", 0, 0, "歌鸣声令全队抵抗异常状态概率增加20%。")
+                DivineSkill("如谣仙音弹", "主动神通", 35, 1, "鸣唱如歌仙谣化作追踪翠木音符打击敌方，提升自身20%行动速度。", "谣", SkillTrajectoryPattern.HOMING_ORB),
+                DivineSkill("踏草无痕步", "被动血脉", 0, 0, "轻灵蹄踏瞬移折跃，在沙盘留下飞花墨影并免疫减速。", "鹿", SkillTrajectoryPattern.BLINK_STEP),
+                DivineSkill("赤尾破林光", "本命绝技", 70, 3, "赤尾挥洒三道虎纹木气扇面冲击，触发「昌盛」朱砂印记。", "林", SkillTrajectoryPattern.FAN_SCATTER),
+                DivineSkill("杻阳春谣域", "法则灵域", 75, 4, "展开仙山瑶草法阵，域内持续恢复气血与灵力。", "芳", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("花斑小鹿", "踏风鹿蜀", "玄尾神鹿"),
             mutationVariantName = "白首雪影鹿蜀",
@@ -359,8 +373,10 @@ object DefaultSpiritsData {
             iconEmoji = "🐆",
             lore = "其状如豹而长尾，人面而牛耳，一目，名曰诸犍，善吒，行则衔其尾，居则盘其尾。天生力大无穷，能撼动巨岩。",
             divineSkills = listOf(
-                DivineSkill("衔尾裂地击", "主动神通", 40, 2, "甩动如铁长尾重击地面，击碎前方单体岩石护甲。"),
-                DivineSkill("盘尾磐石", "被动血脉", 0, 0, "自身生命低于30%时防御力翻倍。")
+                DivineSkill("衔尾裂地击", "主动神通", 40, 2, "甩动如铁长尾射出贯穿岩罡，击碎前方目标岩石护甲。", "裂", SkillTrajectoryPattern.PIERCING_LANCE),
+                DivineSkill("盘尾蛮荒冲", "被动血脉", 0, 0, "衔尾化作滚石霸体猛冲，生命低于30%时防御力翻倍。", "撼", SkillTrajectoryPattern.SAVAGE_CHARGE),
+                DivineSkill("独目金睛吒", "本命绝技", 75, 3, "独目绽放金芒并发出怒吒，降下「崩山」古篆巨印震晕目标。", "吒", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("单狐盘石域", "法则灵域", 75, 4, "展开飞沙走石重力场，域内敌方移速大减且持续承受碎岩伤害。", "岩", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("独目幼豹", "衔尾诸犍", "巨岳金睛诸犍"),
             mutationVariantName = "狂煞血目诸犍",
@@ -384,8 +400,10 @@ object DefaultSpiritsData {
             iconEmoji = "🐇",
             lore = "西南荒中出讹兽，其状若菟，人面能言，常欺人，言东而西，言恶而善。肉美，食之言不真。虽无大神通，却极度机敏狡黠。",
             divineSkills = listOf(
-                DivineSkill("谎言障目", "主动神通", 30, 1, "吐出真言泡泡扰乱敌方，使敌方单体失误率提升25%。"),
-                DivineSkill("机敏脱兔", "被动血脉", 0, 0, "每次受到攻击有25%概率完全回避。")
+                DivineSkill("谎言障目泡", "主动神通", 30, 1, "扇面吐出三枚真言幻泡扰乱敌方，使敌方失误率提升25%。", "讹", SkillTrajectoryPattern.FAN_SCATTER),
+                DivineSkill("机敏脱兔步", "被动血脉", 0, 0, "言东而西，瞬移折跃至相反方向并留下幻言残影。", "欺", SkillTrajectoryPattern.BLINK_STEP),
+                DivineSkill("颠倒乾坤印", "本命绝技", 65, 3, "祭出「妄言」古篆奇印轰击敌方，令其陷入混乱。", "妄", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("西南迷踪界", "法则灵域", 70, 4, "展开幻言迷雾领域，域内自身闪避率提升35%。", "迷", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("草兔儿", "狡黠讹兽", "幻言仙兔"),
             mutationVariantName = "灵玉飞天兔",
@@ -409,8 +427,10 @@ object DefaultSpiritsData {
             iconEmoji = "🦊",
             lore = "山林中吸收微弱火气修成的小灵兽，尾尖常年闪烁赤色微焰，机警敏捷，是初入仙途修仙者最喜驯服的入门灵伴。",
             divineSkills = listOf(
-                DivineSkill("火花喷吐", "主动神通", 25, 1, "吐出一簇赤焰灼伤单体，造成150%火系道伤。"),
-                DivineSkill("烈焰尾火", "被动血脉", 0, 0, "普通攻击附带10%微弱灼伤。")
+                DivineSkill("赤焰连珠火", "主动神通", 25, 1, "扇面吐出三簇赤焰火球灼伤目标，造成150%火系道伤。", "火", SkillTrajectoryPattern.FAN_SCATTER),
+                DivineSkill("火尾跃涧步", "被动血脉", 0, 0, "借火势轻灵跃迁瞬移，普通攻击附带灼伤。", "跃", SkillTrajectoryPattern.BLINK_STEP),
+                DivineSkill("三昧灵火印", "本命绝技", 65, 3, "尾尖道火凝聚「赤炎」朱砂法印轰击敌方。", "灼", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("方寸流火域", "法则灵域", 70, 4, "在地面留下赤焰火环，域内敌方持续受到火系灼伤。", "焰", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("赤尾幼狐", "赤焰狐", "三昧真火狐"),
             mutationVariantName = "紫芒灵焰狐",
@@ -434,8 +454,10 @@ object DefaultSpiritsData {
             iconEmoji = "🐻",
             lore = "背负厚重岩甲的深山巨熊，一掌可拍碎万斤巨石。嗜食山中石乳灵蜜，性情憨厚但在保护幼崽或伙伴时悍勇无畏。",
             divineSkills = listOf(
-                DivineSkill("重山撼地拍", "主动神通", 45, 2, "重掌轰地，震荡敌方前列并降低其30%速度。"),
-                DivineSkill("岩甲护体", "被动血脉", 0, 0, "战斗开局获得相当于自身生命上限20%的土系岩盾。")
+                DivineSkill("重山裂地波", "主动神通", 45, 2, "重掌轰地射出贯穿地裂冲击波，降低目标30%速度。", "岳", SkillTrajectoryPattern.PIERCING_LANCE),
+                DivineSkill("玄岩霸体冲", "被动血脉", 0, 0, "披挂20%最大生命土系岩盾，向敌方发起推山冲锋。", "刚", SkillTrajectoryPattern.SAVAGE_CHARGE),
+                DivineSkill("不动金刚印", "本命绝技", 80, 3, "化巨掌为「镇岳」古篆大印轰然砸落，粉碎敌方护盾。", "山", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("太行重岳域", "法则灵域", 75, 4, "展开厚土重力法阵，域内自身持续获得岩甲护盾，敌方寸步难行。", "坤", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("岩斑小熊", "撼地灵熊", "不动金刚山神巨熊"),
             mutationVariantName = "玄铁重甲巨熊",
@@ -459,12 +481,83 @@ object DefaultSpiritsData {
             iconEmoji = "🐈‍⬛",
             lore = "双瞳一金一蓝，生于阴阳交界之所，能窥见常人不可见之魂魄灵体。行动悄无声息，擅长自暗影中发动致命突袭。",
             divineSkills = listOf(
-                DivineSkill("幽影连环爪", "主动神通", 40, 1, "自敌方后背阴影跃出，连续抓击后排两次。"),
-                DivineSkill("踏虚蹑影", "被动血脉", 0, 0, "前两回合隐匿身形，无法被选为单体神通的目标。")
+                DivineSkill("幽影连环爪", "主动神通", 40, 1, "自暗影射出三道紫霄雷爪气芒高速贯穿敌方。", "影", SkillTrajectoryPattern.PIERCING_LANCE),
+                DivineSkill("踏虚蹑影步", "被动血脉", 0, 0, "穿行阴阳瞬移至敌方侧后方，原地留下金蓝双瞳墨影。", "幽", SkillTrajectoryPattern.BLINK_STEP),
+                DivineSkill("九阴绝魂印", "本命绝技", 80, 3, "金蓝双瞳锁定死穴，降下「绝魂」古篆雷印造成暴击绝杀。", "绝", SkillTrajectoryPattern.GIANT_SEAL),
+                DivineSkill("忘川夜影域", "法则灵域", 75, 4, "铺开幽冥夜幕水墨领域，域内自身攻速与暴击率提升35%。", "冥", SkillTrajectoryPattern.DOMAIN_FIELD)
             ),
             evolutionPath = listOf("幽瞳幼猫", "踏影夜猫", "九阴九命幽冥妖猫"),
             mutationVariantName = "紫霄煞气夜猫",
             mutationVariantDesc = "爪尖缠绕紫霄煞雷，撕裂敌人防线！"
+        )
+    )
+
+    val elementalComboSkills: List<ElementalComboSkill> = listOf(
+        ElementalComboSkill(
+            id = "combo_shuihuo",
+            name = "水火既济 · 阴阳太极磨盘",
+            subtitle = "应龙神君 × 焚天朱雀（或任意水+火双灵共鸣）",
+            sealGlyph = "極",
+            elements = listOf(SpiritElement.WATER, SpiritElement.FIRE),
+            representativeSpirits = "应龙神君 + 焚天朱雀",
+            pattern = SkillTrajectoryPattern.DOMAIN_FIELD,
+            powerRating = 980,
+            description = "玄溟沧水与南明离火交融化作太极阴阳水墨磨盘，在沙盘中心引爆八道水火散射灵芒，并留下持续灼烧与冰封的阴阳法则灵域！"
+        ),
+        ElementalComboSkill(
+            id = "combo_leishui",
+            name = "雷水交泰 · 九霄应龙天劫",
+            subtitle = "应龙神君 × 夔牛神兽（水+雷引动天威）",
+            sealGlyph = "劫",
+            elements = listOf(SpiritElement.WATER, SpiritElement.THUNDER),
+            representativeSpirits = "应龙神君 + 夔牛神兽",
+            pattern = SkillTrajectoryPattern.GIANT_SEAL,
+            powerRating = 950,
+            description = "漫天溟雨导电引雷，降下巨型「天劫」朱砂金印轰击全场，造成无视护盾的雷水贯通伤害并令敌方麻痹！"
+        ),
+        ElementalComboSkill(
+            id = "combo_jinshui",
+            name = "金水相生 · 太白玄冥镇海剑",
+            subtitle = "庚金白虎 × 沧海玄武（攻守一体绝杀）",
+            sealGlyph = "劍",
+            elements = listOf(SpiritElement.METAL, SpiritElement.WATER),
+            representativeSpirits = "庚金白虎 + 沧海玄武",
+            pattern = SkillTrajectoryPattern.PIERCING_LANCE,
+            powerRating = 940,
+            description = "白虎庚金杀气凝为巨剑，玄武北斗真水化为护界玄甲，瞬间突进贯穿敌阵同时为己方叠加双倍真武金盾！"
+        ),
+        ElementalComboSkill(
+            id = "combo_muhuo",
+            name = "木火通明 · 万羽燎原焚天阵",
+            subtitle = "青鸾仙鸟 × 毕方神鸟 × 寻仙九尾狐",
+            sealGlyph = "熾",
+            elements = listOf(SpiritElement.WOOD, SpiritElement.FIRE),
+            representativeSpirits = "青鸾仙鸟 + 毕方神鸟",
+            pattern = SkillTrajectoryPattern.FAN_SCATTER,
+            powerRating = 910,
+            description = "苍木生机催化三昧真火，十二道青赤火羽呈360度环形水墨爆散，并在地面铺开持续回血与灼敌的双生灵域！"
+        ),
+        ElementalComboSkill(
+            id = "combo_tulei",
+            name = "厚土惊雷 · 森罗夔鼓镇狱吼",
+            subtitle = "幽冥谛听 × 夔牛神兽 × 撼地灵熊",
+            sealGlyph = "獄",
+            elements = listOf(SpiritElement.EARTH, SpiritElement.THUNDER),
+            representativeSpirits = "幽冥谛听 + 夔牛神兽",
+            pattern = SkillTrajectoryPattern.GIANT_SEAL,
+            powerRating = 920,
+            description = "独足踏地与谛听冥吼共鸣，沙盘浮现「镇狱」古篆大印，震碎敌方全部护盾并展开重力雷暴领域！"
+        ),
+        ElementalComboSkill(
+            id = "combo_fuyao",
+            name = "扶摇青丘 · 九万里幻月天罗",
+            subtitle = "逍遥鲲鹏 × 寻仙九尾狐 × 幽冥夜猫",
+            sealGlyph = "空",
+            elements = listOf(SpiritElement.WOOD, SpiritElement.THUNDER, SpiritElement.FIRE),
+            representativeSpirits = "逍遥鲲鹏 + 寻仙九尾狐",
+            pattern = SkillTrajectoryPattern.BLINK_STEP,
+            powerRating = 960,
+            description = "化鹏瞬移留下满场水墨金纹残影，同时发射多枚神魂追踪灵弹，令敌方无法锁定真身！"
         )
     )
 
@@ -515,7 +608,407 @@ object DefaultSpiritsData {
         )
     )
 
+    val battlefieldRealms: List<BattlefieldRealm> = listOf(
+        BattlefieldRealm(
+            id = "realm_kunlun",
+            name = "昆仑太极仙台",
+            subtitle = "阴阳流转 · 帝流灵泉",
+            sealGlyph = "乾",
+            primaryElement = SpiritElement.METAL,
+            secondaryElement = SpiritElement.THUNDER,
+            mechanismTitle = "瑶池灵泉与紫霄天雷",
+            mechanismDesc = "仙台中央与南北阵位涌动【帝流灵泉】，踏入灵泉的灵兽持续恢复气血与灵气；九霄偶有天雷落向战圈。",
+            elementBuffDesc = "庚金、九霄雷系灵兽法威 +18%，全场灵气回复速度 +15%",
+            manaRegenMultiplier = 1.15f,
+            obstacles = listOf(
+                BattlefieldObstacleSpec(310f, 210f, 36f, "乾天金柱"),
+                BattlefieldObstacleSpec(690f, 410f, 36f, "坤地玉柱"),
+                BattlefieldObstacleSpec(500f, 310f, 40f, "太极阵眼")
+            ),
+            hazards = listOf(
+                BattlefieldHazardSpec(BattlefieldHazardType.SPIRIT_SPRING, "瑶池上泉", 500f, 130f, 68f),
+                BattlefieldHazardSpec(BattlefieldHazardType.SPIRIT_SPRING, "瑶池下泉", 500f, 490f, 68f),
+                BattlefieldHazardSpec(BattlefieldHazardType.ERUPTION_HAZARD, "紫霄落雷区", 320f, 430f, 74f),
+                BattlefieldHazardSpec(BattlefieldHazardType.ERUPTION_HAZARD, "乾元落雷区", 680f, 190f, 74f)
+            )
+        ),
+        BattlefieldRealm(
+            id = "realm_buzhou",
+            name = "不周山断界古墟",
+            subtitle = "天柱崩裂 · 乾坤引力涡流",
+            sealGlyph = "墟",
+            primaryElement = SpiritElement.EARTH,
+            secondaryElement = SpiritElement.METAL,
+            mechanismTitle = "断界引力旋涡与崩石掩体",
+            mechanismDesc = "共工触山遗留【乾坤引力涡流】，持续将交战灵兽与飞行弹道牵引向古墟中心，四座断柱构成密集掩体战。",
+            elementBuffDesc = "厚土、庚金系灵兽御甲减伤 +22%，并免疫 50% 引力拉扯",
+            gravityPullStrength = 0.95f,
+            obstacles = listOf(
+                BattlefieldObstacleSpec(290f, 175f, 38f, "折断天柱"),
+                BattlefieldObstacleSpec(710f, 175f, 38f, "共工裂碑"),
+                BattlefieldObstacleSpec(290f, 445f, 38f, "息壤巨岩"),
+                BattlefieldObstacleSpec(710f, 445f, 38f, "混沌断崖")
+            ),
+            hazards = listOf(
+                BattlefieldHazardSpec(BattlefieldHazardType.VORTEX_CURRENT, "不周引力核心", 500f, 310f, 145f),
+                BattlefieldHazardSpec(BattlefieldHazardType.SPIRIT_SPRING, "女娲补天泉", 500f, 310f, 58f)
+            )
+        ),
+        BattlefieldRealm(
+            id = "realm_guixu",
+            name = "归墟寒溟九渊",
+            subtitle = "沧海横流 · 深渊暗涌",
+            sealGlyph = "溟",
+            primaryElement = SpiritElement.WATER,
+            secondaryElement = SpiritElement.WOOD,
+            mechanismTitle = "归墟洋流推力与寒潮漩涡",
+            mechanismDesc = "海底存在强劲【归墟暗流】持续横向推动走位，双生寒溟漩涡会减缓非水系灵兽身法，水系灵兽入内反获加速与回血。",
+            elementBuffDesc = "沧水、苍木系灵兽伤害 +18%，在漩涡内额外获得持续回春",
+            ambientCurrentVx = 0.65f,
+            ambientCurrentVy = -0.22f,
+            obstacles = listOf(
+                BattlefieldObstacleSpec(380f, 310f, 35f, "归墟海眼"),
+                BattlefieldObstacleSpec(620f, 310f, 35f, "镇海龙碑")
+            ),
+            hazards = listOf(
+                BattlefieldHazardSpec(BattlefieldHazardType.VORTEX_CURRENT, "北溟寒涡", 260f, 220f, 92f),
+                BattlefieldHazardSpec(BattlefieldHazardType.VORTEX_CURRENT, "南海归墟涡", 740f, 400f, 92f),
+                BattlefieldHazardSpec(BattlefieldHazardType.SPIRIT_SPRING, "鲛人灵珠泉", 500f, 150f, 64f)
+            )
+        ),
+        BattlefieldRealm(
+            id = "realm_nanming",
+            name = "南明离火熔岩窟",
+            subtitle = "地脉火泉 · 焚风狂暴",
+            sealGlyph = "焱",
+            primaryElement = SpiritElement.FIRE,
+            secondaryElement = SpiritElement.EARTH,
+            mechanismTitle = "地脉火泉喷发与焚天狂暴",
+            mechanismDesc = "分布三处【南明熔岩火眼】，周期性喷发赤炎火柱灼烧并震退范围内灵兽；炽火系灵兽踏入火眼可汲取真火回复灵气！",
+            elementBuffDesc = "炽火、厚土系灵兽暴击与法攻 +22%，免疫熔岩灼烧反获灵力",
+            manaRegenMultiplier = 1.25f,
+            obstacles = listOf(
+                BattlefieldObstacleSpec(500f, 200f, 34f, "梧桐神木桩"),
+                BattlefieldObstacleSpec(500f, 420f, 34f, "祝融赤铜柱")
+            ),
+            hazards = listOf(
+                BattlefieldHazardSpec(BattlefieldHazardType.ERUPTION_HAZARD, "离火主喷泉", 500f, 310f, 86f),
+                BattlefieldHazardSpec(BattlefieldHazardType.ERUPTION_HAZARD, "西炎熔岩池", 270f, 310f, 78f),
+                BattlefieldHazardSpec(BattlefieldHazardType.ERUPTION_HAZARD, "东阳熔岩池", 730f, 310f, 78f)
+            )
+        ),
+        BattlefieldRealm(
+            id = "realm_qingqiu",
+            name = "青丘迷雾桃花阵",
+            subtitle = "太虚折跃 · 幻雾奇袭",
+            sealGlyph = "幻",
+            primaryElement = SpiritElement.WOOD,
+            secondaryElement = SpiritElement.WATER,
+            mechanismTitle = "阴阳折跃阵门与迷踪花雾",
+            mechanismDesc = "南北设有成对【太虚传送阵门】，灵兽踏入一端阵门将瞬间空间折跃至对侧阵门发动奇袭，桃花幻雾提升全场闪避率！",
+            elementBuffDesc = "苍木、沧水系灵兽法威 +18%，全场凌波闪避率额外 +15%",
+            dodgeBonus = 0.15f,
+            obstacles = listOf(
+                BattlefieldObstacleSpec(360f, 220f, 32f, "千年桃樟"),
+                BattlefieldObstacleSpec(640f, 400f, 32f, "幻月狐碑"),
+                BattlefieldObstacleSpec(500f, 310f, 34f, "迷踪花冢")
+            ),
+            hazards = listOf(
+                BattlefieldHazardSpec(BattlefieldHazardType.PORTAL_GATE, "青龙折跃门", 240f, 155f, 54f, targetX = 760f, targetY = 465f),
+                BattlefieldHazardSpec(BattlefieldHazardType.PORTAL_GATE, "白虎折跃门", 760f, 465f, 54f, targetX = 240f, targetY = 155f),
+                BattlefieldHazardSpec(BattlefieldHazardType.SPIRIT_SPRING, "青丘仙露池", 500f, 490f, 65f)
+            )
+        ),
+        BattlefieldRealm(
+            id = "realm_leichi",
+            name = "九天雷池劫坛",
+            subtitle = "导电雷链 · 万法狂飙",
+            sealGlyph = "雷",
+            primaryElement = SpiritElement.THUNDER,
+            secondaryElement = SpiritElement.FIRE,
+            mechanismTitle = "紫霄导电雷链与天劫灌顶",
+            mechanismDesc = "劫坛分布高能【导电雷链区】，触碰雷链虽受天劫震击，但瞬间灌注大量真元灵气，令双方本命绝技与法则灵域高频狂飙！",
+            elementBuffDesc = "九霄雷、炽火系灵兽法威 +22%，全场灵气回复速度 +40%",
+            manaRegenMultiplier = 1.40f,
+            obstacles = listOf(
+                BattlefieldObstacleSpec(340f, 180f, 32f, "震卦雷柱"),
+                BattlefieldObstacleSpec(660f, 180f, 32f, "巽风雷柱"),
+                BattlefieldObstacleSpec(340f, 440f, 32f, "引雷神针"),
+                BattlefieldObstacleSpec(660f, 440f, 32f, "天罚祭坛")
+            ),
+            hazards = listOf(
+                BattlefieldHazardSpec(BattlefieldHazardType.THUNDER_CHAIN, "北极紫电链", 500f, 180f, 75f),
+                BattlefieldHazardSpec(BattlefieldHazardType.THUNDER_CHAIN, "南极狂雷链", 500f, 440f, 75f),
+                BattlefieldHazardSpec(BattlefieldHazardType.ERUPTION_HAZARD, "劫坛雷心眼", 500f, 310f, 82f)
+            )
+        )
+    )
+
+    val ancientRelics: List<AncientRelic> = listOf(
+        AncientRelic(
+            id = "relic_xuanyuan",
+            name = "轩辕夏禹剑",
+            subtitle = "圣道皇兵 · 贯日双剑",
+            sealGlyph = "剑",
+            element = SpiritElement.METAL,
+            rarity = SpiritRarity.DIVINE,
+            effectType = RelicEffectType.EXTRA_SWORD_BOLT,
+            affixTitle = "词条【剑气分影】",
+            affixDesc = "每次释放神通额外激发 1 道庚金裂空飞剑弹道，神通伤害 +22%",
+            bonusAtkPct = 0.22f,
+            extraProjectiles = 1,
+            forgeCostStones = 180
+        ),
+        AncientRelic(
+            id = "relic_donghuang",
+            name = "东皇混沌钟",
+            subtitle = "开天至宝 · 混沌金钟",
+            sealGlyph = "钟",
+            element = SpiritElement.THUNDER,
+            rarity = SpiritRarity.DIVINE,
+            effectType = RelicEffectType.OPENING_AEGIS_SHIELD,
+            affixTitle = "词条【万法不侵】",
+            affixDesc = "演武开局即披挂 38% 气血上限的东皇金钟护盾，最大气血 +20%",
+            bonusHpPct = 0.20f,
+            bonusShieldPct = 0.38f,
+            forgeCostStones = 200
+        ),
+        AncientRelic(
+            id = "relic_shennong",
+            name = "神农百草鼎",
+            subtitle = "济世圣鼎 · 汲血化生",
+            sealGlyph = "鼎",
+            element = SpiritElement.WOOD,
+            rarity = SpiritRarity.DIVINE,
+            effectType = RelicEffectType.VAMPIRIC_LEECH,
+            affixTitle = "词条【百草汲灵】",
+            affixDesc = "一切神通命中敌方时吸取 22% 伤害转化为自身气血，气血上限 +18%",
+            bonusHpPct = 0.18f,
+            lifestealPct = 0.22f,
+            forgeCostStones = 160
+        ),
+        AncientRelic(
+            id = "relic_nvwa",
+            name = "女娲五彩石",
+            subtitle = "补天圣物 · 绝境涅槃",
+            sealGlyph = "石",
+            element = SpiritElement.EARTH,
+            rarity = SpiritRarity.DIVINE,
+            effectType = RelicEffectType.NIRVANA_REBIRTH,
+            affixTitle = "词条【五彩涅槃】",
+            affixDesc = "每场对决首次承受致命伤时免死，瞬间恢复 40% 气血并张开补天护盾",
+            bonusHpPct = 0.15f,
+            bonusShieldPct = 0.18f,
+            forgeCostStones = 220
+        ),
+        AncientRelic(
+            id = "relic_shanhe",
+            name = "山河社稷图",
+            subtitle = "乾坤画卷 · 灵域扩界",
+            sealGlyph = "图",
+            element = SpiritElement.WATER,
+            rarity = SpiritRarity.EXQUISITE,
+            effectType = RelicEffectType.DOMAIN_EXPANSION,
+            affixTitle = "词条【社稷扩域】",
+            affixDesc = "展开法则灵域时半径扩大 +32%，并在灵域内每秒额外回血与增伤",
+            bonusAtkPct = 0.16f,
+            bonusHpPct = 0.14f,
+            forgeCostStones = 150
+        ),
+        AncientRelic(
+            id = "relic_fuxi",
+            name = "伏羲九天琴",
+            subtitle = "天音神弦 · 灵泉涌动",
+            sealGlyph = "琴",
+            element = SpiritElement.FIRE,
+            rarity = SpiritRarity.EXQUISITE,
+            effectType = RelicEffectType.MANA_HARMONY,
+            affixTitle = "词条【天音回灵】",
+            affixDesc = "每秒额外回复 +2.8 点真元灵力，本命绝技与灵域释放频率大幅加快",
+            bonusAtkPct = 0.15f,
+            manaRegenBonus = 2.8f,
+            forgeCostStones = 150
+        )
+    )
+
+    val worldBosses: List<ShanHaiWorldBoss> = listOf(
+        ShanHaiWorldBoss(
+            id = "boss_taotie",
+            name = "凶神·噬天饕餮",
+            title = "钩吾山吞天魔尊 · 阶段黑洞弹幕",
+            sealGlyph = "饕",
+            element = SpiritElement.EARTH,
+            baseHp = 2800,
+            baseAtk = 235,
+            baseDef = 185,
+            preferredRealmId = "realm_buzhou",
+            signatureSkillName = "吞天噬地涡流劫",
+            signatureSkillDesc = "在沙盘中心召唤强引力黑洞并向八方倾泻血煞巨印，吞噬猎物气血",
+            dropRelicId = "relic_donghuang",
+            dropRelicName = "东皇混沌钟",
+            bountySpiritStones = 420,
+            companionSpirit = SpiritPet(
+                id = "zhujian",
+                name = "凶神·噬天饕餮",
+                title = "山海四凶 · 吞天魔尊",
+                pinyin = "Xiong Shen · Tao Tie",
+                element = SpiritElement.EARTH,
+                rarity = SpiritRarity.DIVINE,
+                realm = "不周山断界古墟",
+                spawnCondition = "山海凶兽劫降临",
+                baseHp = 2800,
+                baseAtk = 235,
+                baseDef = 185,
+                baseSpd = 148,
+                baseSpiritualPower = 260,
+                catchDifficulty = 5,
+                iconEmoji = "👹",
+                lore = "羊身人面，眼在腋下，虎齿人爪，音如婴儿，吞噬天地万灵。",
+                divineSkills = listOf(
+                    DivineSkill("饕餮血煞弹", "主动神通", 25, 1, "扇面齐射三道吞噬灵弹", "噬", SkillTrajectoryPattern.FAN_SCATTER),
+                    DivineSkill("魔躯不灭", "被动血脉", 0, 0, "凶兽霸体减伤", "魔", SkillTrajectoryPattern.BLINK_STEP),
+                    DivineSkill("吞天噬地大印", "本命绝技", 90, 4, "降下吞天巨印轰击全场", "饕", SkillTrajectoryPattern.GIANT_SEAL),
+                    DivineSkill("九幽贪婪黑洞", "法则灵域", 65, 3, "展开吞噬气血的凶煞灵域", "渊", SkillTrajectoryPattern.DOMAIN_FIELD)
+                ),
+                evolutionPath = listOf("荒古饕餮", "噬天饕餮"),
+                mutationVariantName = "灭世魔尊·饕餮",
+                mutationVariantDesc = "凶威狂暴，黑洞牵引力翻倍"
+            )
+        ),
+        ShanHaiWorldBoss(
+            id = "boss_qiongqi",
+            name = "凶神·邪翼穷奇",
+            title = "邽山裂空凶虎 · 贯日紫电剑雨",
+            sealGlyph = "穷",
+            element = SpiritElement.THUNDER,
+            baseHp = 2550,
+            baseAtk = 265,
+            baseDef = 155,
+            preferredRealmId = "realm_leichi",
+            signatureSkillName = "天罚血翼裂空斩",
+            signatureSkillDesc = "高频瞬移突袭并释放多道贯穿全场的紫电飞剑与雷池法阵",
+            dropRelicId = "relic_xuanyuan",
+            dropRelicName = "轩辕夏禹剑",
+            bountySpiritStones = 460,
+            companionSpirit = SpiritPet(
+                id = "baihu",
+                name = "凶神·邪翼穷奇",
+                title = "山海四凶 · 裂空魔虎",
+                pinyin = "Xiong Shen · Qiong Qi",
+                element = SpiritElement.THUNDER,
+                rarity = SpiritRarity.DIVINE,
+                realm = "九天雷池劫坛",
+                spawnCondition = "山海凶兽劫降临",
+                baseHp = 2550,
+                baseAtk = 265,
+                baseDef = 155,
+                baseSpd = 185,
+                baseSpiritualPower = 270,
+                catchDifficulty = 5,
+                iconEmoji = "⚡",
+                lore = "状如虎，有翼，毛如刺猬，乘雷电而行，专破护体灵盾。",
+                divineSkills = listOf(
+                    DivineSkill("邪翼贯日枪", "主动神通", 25, 1, "高速穿刺紫电枪芒", "刺", SkillTrajectoryPattern.PIERCING_LANCE),
+                    DivineSkill("雷翼瞬步", "被动血脉", 0, 0, "高频化影折跃", "闪", SkillTrajectoryPattern.BLINK_STEP),
+                    DivineSkill("九天灭世雷印", "本命绝技", 90, 4, "召唤穷奇雷罚巨印", "穷", SkillTrajectoryPattern.GIANT_SEAL),
+                    DivineSkill("万雷诛仙阵", "法则灵域", 65, 3, "展开狂暴紫电雷牢", "雷", SkillTrajectoryPattern.DOMAIN_FIELD)
+                ),
+                evolutionPath = listOf("邽山穷奇", "邪翼穷奇"),
+                mutationVariantName = "天罚魔帝·穷奇",
+                mutationVariantDesc = "背生紫电魔翼，剑气漫天"
+            )
+        ),
+        ShanHaiWorldBoss(
+            id = "boss_hundun",
+            name = "凶神·浑沌祖魔",
+            title = "天山六翼魔神 · 太虚幻境乱流",
+            sealGlyph = "沌",
+            element = SpiritElement.FIRE,
+            baseHp = 2700,
+            baseAtk = 248,
+            baseDef = 170,
+            preferredRealmId = "realm_nanming",
+            signatureSkillName = "六翼鸿蒙乱流曲",
+            signatureSkillDesc = "展开六翼释放追踪神魂的离火魔珠，并在熔岩火眼中汲取无穷魔元",
+            dropRelicId = "relic_nvwa",
+            dropRelicName = "女娲五彩石",
+            bountySpiritStones = 480,
+            companionSpirit = SpiritPet(
+                id = "kunpeng",
+                name = "凶神·浑沌祖魔",
+                title = "山海四凶 · 六翼魔神",
+                pinyin = "Xiong Shen · Hun Dun",
+                element = SpiritElement.FIRE,
+                rarity = SpiritRarity.DIVINE,
+                realm = "南明离火熔岩窟",
+                spawnCondition = "山海凶兽劫降临",
+                baseHp = 2700,
+                baseAtk = 248,
+                baseDef = 170,
+                baseSpd = 165,
+                baseSpiritualPower = 280,
+                catchDifficulty = 5,
+                iconEmoji = "🔥",
+                lore = "状如黄囊，赤如丹火，六足四翼，浑敦无面目，识歌舞天机。",
+                divineSkills = listOf(
+                    DivineSkill("鸿蒙噬魂珠", "主动神通", 25, 1, "锁定神魂的离火追踪魔珠", "惑", SkillTrajectoryPattern.HOMING_ORB),
+                    DivineSkill("无相魔躯", "被动血脉", 0, 0, "免疫弱点暴击", "混", SkillTrajectoryPattern.BLINK_STEP),
+                    DivineSkill("天山丹火印", "本命绝技", 90, 4, "倾泻六翼鸿蒙真火大印", "沌", SkillTrajectoryPattern.GIANT_SEAL),
+                    DivineSkill("混沌迷津域", "法则灵域", 65, 3, "颠倒阴阳的焚天魔域", "乱", SkillTrajectoryPattern.DOMAIN_FIELD)
+                ),
+                evolutionPath = listOf("天山浑沌", "浑沌祖魔"),
+                mutationVariantName = "鸿蒙魔祖·浑沌",
+                mutationVariantDesc = "赤如丹火，六翼遮天"
+            )
+        ),
+        ShanHaiWorldBoss(
+            id = "boss_taowu",
+            name = "凶神·荒古梼杌",
+            title = "西荒傲狠凶皇 · 不周崩山铁甲",
+            sealGlyph = "梼",
+            element = SpiritElement.WOOD,
+            baseHp = 3100,
+            baseAtk = 228,
+            baseDef = 210,
+            preferredRealmId = "realm_qingqiu",
+            signatureSkillName = "西荒霸体裂地冲",
+            signatureSkillDesc = "仗恃超长豪猪骨刺与不死藤甲横冲直撞，撞碎一切护盾并反弹灵弹",
+            dropRelicId = "relic_shennong",
+            dropRelicName = "神农百草鼎",
+            bountySpiritStones = 520,
+            companionSpirit = SpiritPet(
+                id = "handixiong",
+                name = "凶神·荒古梼杌",
+                title = "山海四凶 · 傲狠凶皇",
+                pinyin = "Xiong Shen · Tao Wu",
+                element = SpiritElement.WOOD,
+                rarity = SpiritRarity.DIVINE,
+                realm = "青丘迷雾桃花阵",
+                spawnCondition = "山海凶兽劫降临",
+                baseHp = 3100,
+                baseAtk = 228,
+                baseDef = 210,
+                baseSpd = 152,
+                baseSpiritualPower = 250,
+                catchDifficulty = 5,
+                iconEmoji = "🐗",
+                lore = "人面虎足猪口牙，尾长一丈八尺，搅乱荒野，死战不退。",
+                divineSkills = listOf(
+                    DivineSkill("荒古荆棘刺", "主动神通", 25, 1, "扇形发射淬毒骨刺", "荆", SkillTrajectoryPattern.FAN_SCATTER),
+                    DivineSkill("死战狂血", "被动血脉", 0, 0, "气血越低攻击越高", "狂", SkillTrajectoryPattern.SAVAGE_CHARGE),
+                    DivineSkill("西荒崩天印", "本命绝技", 90, 4, "重锤大地激发崩山印", "梼", SkillTrajectoryPattern.GIANT_SEAL),
+                    DivineSkill("万棘血藤林", "法则灵域", 65, 3, "召唤噬血古藤封锁走位", "莽", SkillTrajectoryPattern.DOMAIN_FIELD)
+                ),
+                evolutionPath = listOf("西荒梼杌", "荒古梼杌"),
+                mutationVariantName = "不死凶皇·梼杌",
+                mutationVariantDesc = "披挂古木铁甲，气血浩瀚"
+            )
+        )
+    )
+
     fun getSpiritById(id: String): SpiritPet? {
         return spirits.find { it.id == id }
     }
 }
+
+

@@ -27,6 +27,7 @@ import com.example.data.model.SpiritElement
 import com.example.data.model.SpiritPet
 import com.example.ui.components.ElementBadge
 import com.example.ui.components.RarityBadge
+import com.example.ui.components.ShanHaiSpiritPortrait
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.WanlingViewModel
 
@@ -216,18 +217,23 @@ fun FormationScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Slot badge
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(InkBlack)
-                                .border(1.dp, GoldSecondary.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (pair != null) {
-                                Text(text = pair.second.iconEmoji, fontSize = 24.sp)
-                            } else {
+                        // Slot badge or Shan Hai Jing Portrait
+                        if (pair != null) {
+                            ShanHaiSpiritPortrait(
+                                spirit = pair.second,
+                                size = 48.dp,
+                                isMutated = pair.first.isMutatedVariant,
+                                showSealStamp = true
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(InkBlack)
+                                    .border(1.dp, GoldSecondary.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Text(
                                     text = "$slotIndex",
                                     color = TextTertiary,
@@ -343,7 +349,11 @@ fun FormationScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Text(text = spirit.iconEmoji, fontSize = 24.sp)
+                                        ShanHaiSpiritPortrait(
+                                            spirit = spirit,
+                                            size = 42.dp,
+                                            isMutated = pet.isMutatedVariant
+                                        )
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = pet.customNickname,

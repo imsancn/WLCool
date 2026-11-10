@@ -1,6 +1,9 @@
 package com.example
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -10,7 +13,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,10 +27,69 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.AutopilotPulseBar
 import com.example.ui.components.SpiritDetailBottomSheet
 import com.example.ui.screens.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.WanlingViewModel
+import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
+import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
+
+private const val TAG = "AppCheckInit"
+private const val DEBUG_TOKEN_EXTRA = "FIREBASE_APPCHECK_DEBUG_TOKEN"
+private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store."
+private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
+private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
+
+fun configureAppCheck(context: Context, intent: Intent?) {
+    try {
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            FirebaseApp.initializeApp(context)
+        }
+
+        if (BuildConfig.DEBUG) {
+            val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
+
+            if (!debugToken.isNullOrEmpty()) {
+                val persistenceKey = FirebaseApp.getInstance().persistenceKey
+                val prefs = context.getSharedPreferences(
+                    "$DEBUG_STORE_PREFIX$persistenceKey",
+                    Context.MODE_PRIVATE
+                )
+                prefs.edit()
+                    .putString(DEBUG_SECRET_KEY, debugToken)
+                    .commit()
+                Log.d(TAG, "App Check debug secret configured successfully.")
+            } else {
+                Log.w(TAG, "No debug token found in Intent extra.")
+            }
+
+            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+                DebugAppCheckProviderFactory.getInstance()
+            )
+            Log.d(TAG, "DebugAppCheckProviderFactory installed.")
+        } else {
+            val resId = context.resources.getIdentifier(RECAPTCHA_SITE_KEY_RES, "string", context.packageName)
+            if (resId != 0) {
+                val siteKey = context.getString(resId)
+                if (siteKey.isNotBlank()) {
+                    FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+                        RecaptchaAppCheckProviderFactory.getInstance(siteKey)
+                    )
+                    Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
+                } else {
+                    Log.e(TAG, "recaptcha_site_key resource string is blank.")
+                }
+            } else {
+                Log.e(TAG, "recaptcha_site_key string resource not found in package.")
+            }
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "Failed to initialize Firebase App Check", e)
+    }
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -37,6 +98,7 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
 
         setContent {
@@ -45,12 +107,12 @@ class MainActivity : ComponentActivity() {
                 val selectedSpirit by viewModel.selectedSpiritDetail.collectAsState()
                 val celestialState by viewModel.celestialState.collectAsState()
                 val spiritStones by viewModel.spiritStones.collectAsState()
+                val autopilotStats by viewModel.autopilotStats.collectAsState()
                 val snackMessage by viewModel.snackMessage.collectAsState()
                 val snackbarHostState = remember { SnackbarHostState() }
 
                 var showAboutDialog by remember { mutableStateOf(false) }
 
-                // BackHandler: Return to Tab 0 if currently on another tab
                 BackHandler(enabled = currentTab != 0) {
                     viewModel.setTab(0)
                 }
@@ -65,56 +127,67 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     topBar = {
-                        TopAppBar(
-                            title = {
-                                Column {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.app_name),
-                                            fontSize = 20.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = GoldLight
-                                        )
-                                        Surface(
-                                            shape = RoundedCornerShape(4.dp),
-                                            color = JadePrimary.copy(alpha = 0.2f)
+                        Column {
+                            TopAppBar(
+                                title = {
+                                    Column {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Text(
-                                                text = "仙界秘典",
-                                                color = JadeLight,
-                                                fontSize = 10.sp,
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                                text = stringResource(R.string.app_name),
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = GoldLight
                                             )
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = JadePrimary.copy(alpha = 0.2f)
+                                            ) {
+                                                Text(
+                                                    text = "AI 自治演武版",
+                                                    color = JadeLight,
+                                                    fontSize = 10.sp,
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                                )
+                                            }
                                         }
+                                        Text(
+                                            text = "山海万灵 · 2D沙盘自演化与全托管生态",
+                                            fontSize = 11.sp,
+                                            color = TextSecondary
+                                        )
                                     }
-                                    Text(
-                                        text = stringResource(R.string.app_subtitle),
-                                        fontSize = 11.sp,
-                                        color = TextSecondary
-                                    )
-                                }
-                            },
-                            actions = {
-                                IconButton(
-                                    onClick = { showAboutDialog = true },
-                                    modifier = Modifier.testTag("btn_about_info")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Info,
-                                        contentDescription = "典籍渊源",
-                                        tint = GoldLight
-                                    )
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = InkSurface,
-                                titleContentColor = TextPrimary
-                            ),
-                            windowInsets = WindowInsets.statusBars
-                        )
+                                },
+                                actions = {
+                                    IconButton(
+                                        onClick = { showAboutDialog = true },
+                                        modifier = Modifier.testTag("btn_about_info")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Info,
+                                            contentDescription = "典籍渊源",
+                                            tint = GoldLight
+                                        )
+                                    }
+                                },
+                                colors = TopAppBarDefaults.topAppBarColors(
+                                    containerColor = InkSurface,
+                                    titleContentColor = TextPrimary
+                                ),
+                                windowInsets = WindowInsets.statusBars
+                            )
+
+                            // Global Autopilot Pulse Bar across all screens
+                            AutopilotPulseBar(
+                                stats = autopilotStats,
+                                spiritStones = spiritStones,
+                                onToggleAutopilot = { viewModel.toggleAutopilot() },
+                                onCycleSpeed = { viewModel.cycleAutopilotSpeed() },
+                                onOpenArenaClick = { viewModel.setTab(0) }
+                            )
+                        }
                     },
                     bottomBar = {
                         NavigationBar(
@@ -124,11 +197,12 @@ class MainActivity : ComponentActivity() {
                             tonalElevation = 6.dp
                         ) {
                             val items = listOf(
-                                NavigationItem(0, "万灵图鉴", Icons.Filled.MenuBook, Icons.Outlined.MenuBook, "nav_bestiary"),
-                                NavigationItem(1, "育灵推演", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_breeding"),
-                                NavigationItem(2, "阵法羁绊", Icons.Filled.Shield, Icons.Outlined.Shield, "nav_formation"),
-                                NavigationItem(3, "山海远游", Icons.Filled.Explore, Icons.Outlined.Explore, "nav_expedition"),
-                                NavigationItem(4, "灵兽录", Icons.Filled.Pets, Icons.Outlined.Pets, "nav_collection")
+                                NavigationItem(0, "演武", Icons.Filled.SportsKabaddi, Icons.Outlined.SportsKabaddi, "nav_arena"),
+                                NavigationItem(1, "图鉴", Icons.Filled.MenuBook, Icons.Outlined.MenuBook, "nav_bestiary"),
+                                NavigationItem(2, "育灵", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_breeding"),
+                                NavigationItem(3, "阵法", Icons.Filled.Shield, Icons.Outlined.Shield, "nav_formation"),
+                                NavigationItem(4, "远游", Icons.Filled.Explore, Icons.Outlined.Explore, "nav_expedition"),
+                                NavigationItem(5, "灵录", Icons.Filled.Pets, Icons.Outlined.Pets, "nav_collection")
                             )
 
                             items.forEach { item ->
@@ -140,20 +214,21 @@ class MainActivity : ComponentActivity() {
                                         Icon(
                                             imageVector = if (selected) item.activeIcon else item.inactiveIcon,
                                             contentDescription = item.label,
-                                            modifier = Modifier.size(22.dp)
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     },
                                     label = {
                                         Text(
                                             text = item.label,
                                             fontSize = 10.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                            maxLines = 1
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = InkBlack,
                                         selectedTextColor = JadeLight,
-                                        indicatorColor = if (item.index == 1) GoldSecondary else JadePrimary,
+                                        indicatorColor = if (item.index == 0 || item.index == 2) GoldSecondary else JadePrimary,
                                         unselectedIconColor = TextTertiary,
                                         unselectedTextColor = TextTertiary
                                     ),
@@ -189,16 +264,16 @@ class MainActivity : ComponentActivity() {
                             label = "tab_switch"
                         ) { tab ->
                             when (tab) {
-                                0 -> BestiaryScreen(viewModel = viewModel)
-                                1 -> BreedingScreen(viewModel = viewModel)
-                                2 -> FormationScreen(viewModel = viewModel)
-                                3 -> ExpeditionScreen(viewModel = viewModel)
-                                4 -> MyCollectionScreen(viewModel = viewModel)
+                                0 -> ArenaScreen(viewModel = viewModel)
+                                1 -> BestiaryScreen(viewModel = viewModel)
+                                2 -> BreedingScreen(viewModel = viewModel)
+                                3 -> FormationScreen(viewModel = viewModel)
+                                4 -> ExpeditionScreen(viewModel = viewModel)
+                                5 -> MyCollectionScreen(viewModel = viewModel)
                             }
                         }
                     }
 
-                    // Detail Bottom Sheet
                     selectedSpirit?.let { spirit ->
                         val capturedIds by viewModel.capturedSpiritIds.collectAsState()
                         SpiritDetailBottomSheet(
@@ -213,7 +288,6 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // About / Lore Dialog
                     if (showAboutDialog) {
                         AlertDialog(
                             onDismissRequest = { showAboutDialog = false },
@@ -223,38 +297,32 @@ class MainActivity : ComponentActivity() {
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(text = "📜", fontSize = 20.sp)
-                                    Text(text = "关于《万灵谱》", color = GoldLight, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                    Text(text = "关于《万灵谱 · AI自治演武》", color = GoldLight, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                 }
                             },
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(
-                                        text = "《万灵谱》（Wanling Pu）乃太古流传之仙家秘典，汇聚《山海经》大荒神兽、东方仙侠异兽与万灵仙宠之全录。",
+                                        text = "参考 AgenTank (agentank.ai) 的 Agent-First 电子斗兽与策略自演化理念，本系统由内置天道自治引擎驱动全流程运转：",
                                         color = TextPrimary,
                                         fontSize = 12.sp,
                                         lineHeight = 18.sp
                                     )
-                                    Divider(color = InkBorder)
+                                    HorizontalDivider(color = InkBorder)
                                     Text(
-                                        text = "✦ 万灵图鉴：记录十八路神兽五行、神通、品阶与出没时辰\n" +
-                                                "✦ 育灵推演：以造化灵药推演阴阳亲代灵胎，激变稀世异化种\n" +
-                                                "✦ 阵法羁绊：天罡五极阵法，推演五行俱全与四象至尊加护\n" +
-                                                "✦ 山海远游：派遣契约仙宠游历秘境，采掘灵石与造化丹药\n" +
-                                                "✦ 灵兽录：赐名封号、品评资质潜能、御灵仙位进阶",
+                                        text = "✦ 太虚演武 (2D沙盘)：实时向量走位、五行弹道预判、风筝拉扯与护盾格挡\n" +
+                                                "✦ 灵识自演化：每战过后自动诊断失误，变异迭代6维战术基因与策略脚本\n" +
+                                                "✦ 全系统托管：后台自动寻宠收摄、自动育灵异化、自动远游领赏、自动优化五极大阵\n" +
+                                                "✦ 云端AI说明：${viewModel.firebaseAiNotice}",
                                         color = TextSecondary,
                                         fontSize = 11.sp,
                                         lineHeight = 17.sp
-                                    )
-                                    Text(
-                                        text = "开源奉献 · 锦岚山人 (imsan) 东方文化意象传承",
-                                        color = GoldLight,
-                                        fontSize = 10.sp
                                     )
                                 }
                             },
                             confirmButton = {
                                 TextButton(onClick = { showAboutDialog = false }) {
-                                    Text(text = "谨遵仙训", color = JadeLight)
+                                    Text(text = "知晓天机", color = JadeLight)
                                 }
                             },
                             containerColor = InkSurfaceVariant
