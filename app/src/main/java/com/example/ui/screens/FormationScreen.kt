@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,8 +27,12 @@ import com.example.data.local.CapturedPetEntity
 import com.example.data.model.SpiritElement
 import com.example.data.model.SpiritPet
 import com.example.ui.components.ElementBadge
+import com.example.ui.components.Formation3DCompassStage
 import com.example.ui.components.RarityBadge
+import com.example.ui.components.ShanHaiInkWeatherBackdrop
 import com.example.ui.components.ShanHaiSpiritPortrait
+import com.example.ui.components.TouchInkRipple
+import com.example.ui.components.observeInkRipples
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.WanlingViewModel
 
@@ -95,56 +100,96 @@ fun FormationScreen(
         (base * multiplier).toInt()
     }
 
-    Column(
+    val celestialState by viewModel.celestialState.collectAsState()
+    val touchRipples = remember { mutableStateListOf<TouchInkRipple>() }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
-            .verticalScroll(rememberScrollState())
-            .padding(top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Formation Power Header
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, GoldSecondary.copy(alpha = 0.5f))
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(text = "阵法罗盘 · 天罡五极阵", color = TextSecondary, fontSize = 12.sp)
-                    Text(
-                        text = "$totalPower",
-                        color = GoldLight,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "出战灵宠: ${presentSpirits.size} / 5 尊",
-                        color = JadeLight,
-                        fontSize = 11.sp
-                    )
+            .observeInkRipples { pos ->
+                val now = System.currentTimeMillis()
+                touchRipples.removeAll { now - it.createdAtMs > 1400L }
+                touchRipples.add(TouchInkRipple(position = pos, createdAtMs = now))
+                if (touchRipples.size > 6) {
+                    touchRipples.removeAt(0)
                 }
-                Surface(
-                    shape = CircleShape,
-                    color = InkCard,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, JadePrimary),
-                    modifier = Modifier.size(54.dp)
+            }
+    ) {
+        ShanHaiInkWeatherBackdrop(
+            celestialState = celestialState,
+            touchRipples = touchRipples
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(top = 12.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Formation Power Header
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant.copy(alpha = 0.90f)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, GoldSecondary.copy(alpha = 0.55f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(text = "阵", fontSize = 24.sp, color = JadeLight, fontWeight = FontWeight.Bold)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(text = "阵法罗盘 · 天罡五极阵", color = TextSecondary, fontSize = 12.sp)
+                        Text(
+                            text = "$totalPower",
+                            color = GoldLight,
+                            fontSize = 26.sp,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "出战灵宠: ${presentSpirits.size} / 5 尊",
+                            color = JadeLight,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = InkCard,
+                        border = androidx.compose.foundation.BorderStroke(1.2.dp, JadePrimary),
+                        modifier = Modifier.size(54.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "阵",
+                                fontSize = 24.sp,
+                                fontFamily = FontFamily.Serif,
+                                color = JadeLight,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        // Active Formation Synergies
-        Text(text = "【当前激活阵法羁绊】", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            // Interactive 3D Perspective Five-Element Lotus Plinth Stage (3D可旋转五极立体阵盘)
+            Formation3DCompassStage(
+                slotMap = slotMap,
+                synergyCount = activeSynergies.size,
+                onSelectSlot = { slotIdx -> viewModel.openFormationSlotSelector(slotIdx) }
+            )
+
+            // Active Formation Synergies
+            Text(
+                text = "【当前激活阵法羁绊】",
+                color = TextPrimary,
+                fontSize = 14.sp,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Bold
+            )
         if (activeSynergies.isEmpty()) {
             Card(
                 shape = RoundedCornerShape(10.dp),
@@ -291,6 +336,7 @@ fun FormationScreen(
                     }
                 }
             }
+        }
         }
     }
 

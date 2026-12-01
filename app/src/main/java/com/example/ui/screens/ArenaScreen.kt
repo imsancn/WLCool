@@ -50,9 +50,20 @@ import com.example.data.model.SpiritPet
 import com.example.data.repository.LlmProviderType
 import com.example.data.repository.PeriodicEvolutionResult
 import com.example.data.repository.UniversalProviderConfig
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.platform.LocalDensity
+import com.example.ui.components.ArenaCameraMode
+import com.example.ui.components.Camera3DState
 import com.example.ui.components.ElementBadge
+import com.example.ui.components.FigurineDetailLevel
 import com.example.ui.components.ShanHaiSpiritPortrait
+import com.example.ui.components.arenaScreenToWorld
+import com.example.ui.components.arenaWorldToScreen
+import com.example.ui.components.drawArena3DPillar
+import com.example.ui.components.drawArena3DStageFloor
 import com.example.ui.components.drawShanHaiSpiritTotemAt
+import com.example.ui.components.drawSpiritFigurine3D
+import com.example.ui.components.rememberDivineFigurineBitmaps
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.WanlingViewModel
 import kotlin.math.PI
@@ -88,6 +99,7 @@ fun ArenaScreen(
 
     var selectedBottomTab by remember { mutableStateOf(0) } // 0: 凶兽劫与古宝, 1: 灵识基因, 2: 万法神通, 3: 演化API, 4: 太虚天梯, 5: 自治流水
     var showCustomApiDialog by remember { mutableStateOf(false) }
+    var arenaCameraMode by remember { mutableStateOf(ArenaCameraMode.PERSPECTIVE_3D) }
 
     Column(
         modifier = modifier
@@ -361,16 +373,55 @@ fun ArenaScreen(
                 }
             }
 
-            // 3. 2D Real-Time Bagua Sandbox Canvas (Supports Tap-to-Move in Manual Soul Possession Mode!)
+            // 3. 3D Perspective Camera Mode Switcher & Real-Time 3D Bagua Sandbox Canvas
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "✦ 太虚3D演武视界",
+                    color = GoldLight,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ArenaCameraMode.values().forEach { mode ->
+                        val selected = arenaCameraMode == mode
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (selected) GoldSecondary.copy(alpha = 0.28f) else InkSurfaceVariant,
+                            border = androidx.compose.foundation.BorderStroke(
+                                width = if (selected) 1.1.dp else 0.7.dp,
+                                color = if (selected) GoldLight else InkBorder
+                            ),
+                            modifier = Modifier
+                                .clickable { arenaCameraMode = mode }
+                                .testTag("btn_arena_cam_${mode.name.lowercase()}")
+                        ) {
+                            Text(
+                                text = mode.label,
+                                color = if (selected) GoldLight else TextSecondary,
+                                fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             ArenaSandboxCanvas(
                 state = state,
+                cameraMode = arenaCameraMode,
                 isManualMode = isManualPossessionMode,
                 onTapArena = { arenaX, arenaY ->
                     viewModel.manualTapArenaPosition(arenaX, arenaY)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(275.dp)
+                    .height(292.dp)
                     .testTag("arena_2d_canvas")
             )
 
@@ -408,7 +459,7 @@ fun ArenaScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "直接点击上方2D沙盘任意位置即可御令走位，或使用下方方向键与四阶神通按钮实时微操",
+                                text = "直接点击上方3D沙盘任意位置即可御令走位，或使用下方方向键与四阶神通按钮实时微操",
                                 color = TextSecondary,
                                 fontSize = 9.sp
                             )
@@ -1042,6 +1093,7 @@ private fun FighterHudColumn(
 @Composable
 private fun ArenaSandboxCanvas(
     state: WanlingViewModel.ArenaMatchState,
+    cameraMode: ArenaCameraMode = ArenaCameraMode.PERSPECTIVE_3D,
     isManualMode: Boolean = false,
     onTapArena: (Float, Float) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
@@ -1049,6 +1101,55 @@ private fun ArenaSandboxCanvas(
     val realm = state.battlefieldRealm
     val realmColor = realm.primaryElement.color
     val secondaryRealmColor = realm.secondaryElement.color
+    val divineBitmaps = rememberDivineFigurineBitmaps()
+
+    val targetPerspective = when (cameraMode) {
+        ArenaCameraMode.PERSPECTIVE_3D -> 1.0f
+        ArenaCameraMode.ISOMETRIC_25D -> 0.56f
+        ArenaCameraMode.TOP_DOWN_TACTICAL -> 0.0f
+    }
+    val perspectiveFactor by animateFloatAsState(
+        targetValue = targetPerspective,
+        animationSpec = tween(durationMillis = 380),
+        label = "arena_3d_perspective"
+    )
+
+    // Dynamic Impact Camera Micro-Shake triggered on heavy HP drops, combo blooms & tribulations
+    var shakeOffset by remember { mutableStateOf(Offset.Zero) }
+    var lastTotalHp by remember(state.matchNumber) { mutableFloatStateOf(state.fighterBlue.hp + state.fighterRed.hp) }
+    var lastBloomCount by remember(state.matchNumber) { mutableIntStateOf(state.inkBlooms.size) }
+    var shakeTriggerId by remember { mutableIntStateOf(0) }
+    var shakeStrength by remember { mutableFloatStateOf(0f) }
+
+    val curTotalHp = state.fighterBlue.hp + state.fighterRed.hp
+    LaunchedEffect(curTotalHp, state.inkBlooms.size) {
+        val hpDrop = lastTotalHp - curTotalHp
+        val newBloom = state.inkBlooms.size > lastBloomCount
+        if (hpDrop > 18f || newBloom) {
+            shakeStrength = when {
+                hpDrop > 140f || newBloom -> 8.5f
+                hpDrop > 65f -> 5.5f
+                else -> 3.2f
+            }
+            shakeTriggerId++
+        }
+        lastTotalHp = curTotalHp
+        lastBloomCount = state.inkBlooms.size
+    }
+
+    LaunchedEffect(shakeTriggerId) {
+        if (shakeTriggerId > 0 && shakeStrength > 0.5f) {
+            val frames = 10
+            for (f in 0 until frames) {
+                val decay = 1f - (f.toFloat() / frames)
+                val sx = sin(f * 2.7f) * shakeStrength * decay
+                val sy = cos(f * 3.1f) * shakeStrength * 0.72f * decay
+                shakeOffset = Offset(sx, sy)
+                kotlinx.coroutines.delay(18L)
+            }
+            shakeOffset = Offset.Zero
+        }
+    }
 
     val infiniteTransition = rememberInfiniteTransition(label = "arena_sandbox_fx")
     val animPhase by infiniteTransition.animateFloat(
@@ -1071,92 +1172,30 @@ private fun ArenaSandboxCanvas(
                 ),
                 shape = RoundedCornerShape(16.dp)
             )
-            .pointerInput(Unit) {
+            .pointerInput(perspectiveFactor) {
                 detectTapGestures { offset ->
-                    val arenaX = (offset.x / size.width.coerceAtLeast(1)) * 1000f
-                    val arenaY = (offset.y / size.height.coerceAtLeast(1)) * 620f
-                    onTapArena(arenaX, arenaY)
+                    val worldPt = arenaScreenToWorld(
+                        screenPos = offset,
+                        canvasSize = Size(size.width.toFloat(), size.height.toFloat()),
+                        perspectiveFactor = perspectiveFactor
+                    )
+                    onTapArena(worldPt.x, worldPt.y)
                 }
             }
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val scaleX = size.width / 1000f
             val scaleY = size.height / 620f
-            val center = Offset(size.width / 2f, size.height / 2f)
+            val center = arenaWorldToScreen(500f, 310f, 0f, size, perspectiveFactor, shakeOffset).pos
 
-            // 0. Realm-Specific Painted Scroll Scenery & Ambient Ink Wash Backdrop
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        realmColor.copy(alpha = 0.22f),
-                        secondaryRealmColor.copy(alpha = 0.10f),
-                        InkBlack.copy(alpha = 0.94f),
-                        InkBlack
-                    ),
-                    center = center,
-                    radius = size.maxDimension * 0.68f
-                ),
-                size = size
+            // 0. 3D Perspective Floating Jade/Obsidian Arena Slab, Grid & Tilted Bagua Compass
+            drawArena3DStageFloor(
+                realmColor = realmColor,
+                secondaryRealmColor = secondaryRealmColor,
+                perspectiveFactor = perspectiveFactor,
+                animPhase = animPhase,
+                shakeOffset = shakeOffset
             )
-
-            // Subtle Gilded Bagua Coordinate Grid
-            val gridStepX = size.width / 10f
-            val gridStepY = size.height / 6f
-            for (i in 1..9) {
-                drawLine(
-                    color = InkBorder.copy(alpha = 0.28f),
-                    start = Offset(i * gridStepX, 0f),
-                    end = Offset(i * gridStepX, size.height),
-                    strokeWidth = 0.9f
-                )
-            }
-            for (j in 1..5) {
-                drawLine(
-                    color = InkBorder.copy(alpha = 0.28f),
-                    start = Offset(0f, j * gridStepY),
-                    end = Offset(size.width, j * gridStepY),
-                    strokeWidth = 0.9f
-                )
-            }
-
-            // Rotating Celestial Bagua Compass at Arena Center
-            val outerCompassR = size.minDimension * 0.44f
-            val innerCompassR = size.minDimension * 0.25f
-            drawCircle(
-                color = realmColor.copy(alpha = 0.24f),
-                radius = outerCompassR,
-                center = center,
-                style = Stroke(width = 1.8f)
-            )
-            drawCircle(
-                color = GoldLight.copy(alpha = 0.22f),
-                radius = outerCompassR * 0.92f,
-                center = center,
-                style = Stroke(
-                    width = 1.2f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f), animPhase * 24f)
-                )
-            )
-            drawCircle(
-                color = GoldSecondary.copy(alpha = 0.20f),
-                radius = innerCompassR,
-                center = center,
-                style = Stroke(
-                    width = 1.4f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), -animPhase * 18f)
-                )
-            )
-
-            // 8 Trigram Spokes on the Central Arena Floor
-            for (t in 0 until 8) {
-                val a = (t * 45.0) * (PI / 180.0) + animPhase * 0.08
-                drawLine(
-                    color = GoldLight.copy(alpha = 0.14f),
-                    start = Offset(center.x + cos(a).toFloat() * innerCompassR, center.y + sin(a).toFloat() * innerCompassR),
-                    end = Offset(center.x + cos(a).toFloat() * outerCompassR, center.y + sin(a).toFloat() * outerCompassR),
-                    strokeWidth = 1.2f
-                )
-            }
 
             // Realm-Specific Environmental Art Details (六大秘境专属地貌纹理)
             when (realm.id) {
@@ -1239,10 +1278,11 @@ private fun ArenaSandboxCanvas(
                 }
             }
 
-            // 1b. Draw Upgraded Interactive Battlefield Hazards (五类古战场机关精绘)
+            // 1b. Draw Upgraded Interactive Battlefield Hazards projected onto 3D Floor
             for (hazard in state.hazards) {
-                val hCenter = Offset(hazard.x * scaleX, hazard.y * scaleY)
-                val hRad = hazard.radius * scaleX
+                val hProj = arenaWorldToScreen(hazard.x, hazard.y, 0f, size, perspectiveFactor, shakeOffset)
+                val hCenter = hProj.pos
+                val hRad = hazard.radius * scaleX * hProj.depthScale
                 val pulse = (hazard.pulseTicks % 48) / 48f
 
                 when (hazard.type) {
@@ -1384,7 +1424,7 @@ private fun ArenaSandboxCanvas(
 
                     BattlefieldHazardType.PORTAL_GATE -> {
                         // 太虚阵门: Double-Ring Rotating Space-Time Hexagram Stargate
-                        val targetPos = Offset(hazard.targetX * scaleX, hazard.targetY * scaleY)
+                        val targetPos = arenaWorldToScreen(hazard.targetX, hazard.targetY, 0f, size, perspectiveFactor, shakeOffset).pos
                         drawLine(
                             color = GoldLight.copy(alpha = 0.24f),
                             start = hCenter,
@@ -1471,10 +1511,11 @@ private fun ArenaSandboxCanvas(
                 }
             }
 
-            // 2. Draw Upgraded Persistent Law Domain Fields (持续法则灵域 · 十二阵纹罗盘)
+            // 2. Draw Upgraded Persistent Law Domain Fields projected on 3D Arena Floor
             for (zone in state.domainZones) {
-                val zCenter = Offset(zone.x * scaleX, zone.y * scaleY)
-                val zRadius = zone.radius * scaleX
+                val zProj = arenaWorldToScreen(zone.x, zone.y, 0f, size, perspectiveFactor, shakeOffset)
+                val zCenter = zProj.pos
+                val zRadius = zone.radius * scaleX * zProj.depthScale
                 val lifeRatio = (zone.ticksRemaining.toFloat() / zone.maxTicks.coerceAtLeast(1)).coerceIn(0.15f, 1f)
                 val elemColor = zone.element.color
 
@@ -1552,12 +1593,13 @@ private fun ArenaSandboxCanvas(
                 }
             }
 
-            // 3. Draw Upgraded Five-Element Ink Wash Blooms (五行水墨重彩晕染与金粉飞溅)
+            // 3. Draw Upgraded Five-Element Ink Wash Blooms projected in 3D
             for (bloom in state.inkBlooms) {
-                val bCenter = Offset(bloom.x * scaleX, bloom.y * scaleY)
+                val bProj = arenaWorldToScreen(bloom.x, bloom.y, 4f * perspectiveFactor, size, perspectiveFactor, shakeOffset)
+                val bCenter = bProj.pos
                 val progress = 1f - (bloom.ticksRemaining.toFloat() / bloom.maxTicks.coerceAtLeast(1)).coerceIn(0f, 1f)
                 val alpha = (1f - progress).coerceIn(0.05f, 1f)
-                val curRadius = (bloom.maxRadius * scaleX) * (0.28f + 0.72f * progress)
+                val curRadius = (bloom.maxRadius * scaleX * bProj.depthScale) * (0.28f + 0.72f * progress)
                 val elemColor = bloom.element.color
 
                 drawCircle(
@@ -1605,76 +1647,35 @@ private fun ArenaSandboxCanvas(
 
             val blue = state.fighterBlue
             val red = state.fighterRed
-            val bluePos = Offset(blue.x * scaleX, blue.y * scaleY)
-            val redPos = Offset(red.x * scaleX, red.y * scaleY)
+            val blueGround = arenaWorldToScreen(blue.x, blue.y, 0f, size, perspectiveFactor, shakeOffset).pos
+            val redGround = arenaWorldToScreen(red.x, red.y, 0f, size, perspectiveFactor, shakeOffset).pos
 
-            // 4. Tactical Karma Telemetry Line between Fighters
+            // 4. Tactical Karma Telemetry Line on 3D Arena Floor
             drawLine(
                 color = GoldLight.copy(alpha = 0.24f),
-                start = bluePos,
-                end = redPos,
+                start = blueGround,
+                end = redGround,
                 strokeWidth = 1.4f,
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), animPhase * 20f)
             )
 
-            // 5. Draw Upgraded Sacred Obstacles / Pillars (山海盘龙古玉柱)
-            for (obs in state.obstacles) {
-                val obsCenter = Offset(obs.x * scaleX, obs.y * scaleY)
-                val obsRadius = obs.radius * scaleX
-
-                // Outer Pillar Shadow Aura
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(realmColor.copy(alpha = 0.35f), Color.Transparent),
-                        center = obsCenter,
-                        radius = obsRadius * 1.35f
-                    ),
-                    radius = obsRadius * 1.35f,
-                    center = obsCenter
-                )
-
-                // Octagonal Carved Stone/Jade Base
-                val octPath = Path().apply {
-                    for (i in 0 until 8) {
-                        val a = (i * 45.0 + 22.5) * (PI / 180.0)
-                        val px = obsCenter.x + cos(a).toFloat() * obsRadius
-                        val py = obsCenter.y + sin(a).toFloat() * obsRadius
-                        if (i == 0) moveTo(px, py) else lineTo(px, py)
-                    }
-                    close()
-                }
-                drawPath(
-                    octPath,
-                    brush = Brush.radialGradient(
-                        colors = listOf(InkCardElevated, InkBlack),
-                        center = obsCenter,
-                        radius = obsRadius
-                    )
-                )
-                drawPath(octPath, color = GoldLight.copy(alpha = 0.78f), style = Stroke(width = 2.2f, join = StrokeJoin.Round))
-
-                // Inner Coiled Dragon-Scale Ring & Glowing Core
-                drawCircle(
-                    color = realmColor.copy(alpha = 0.72f),
-                    radius = obsRadius * 0.66f,
-                    center = obsCenter,
-                    style = Stroke(
-                        width = 1.6f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f), 0f)
-                    )
-                )
-                drawCircle(
-                    color = GoldLight.copy(alpha = 0.65f),
-                    radius = obsRadius * 0.24f,
-                    center = obsCenter
+            // 5. Draw 3D Extruded Sacred Dragon-Carved Jade Pillars (Depth-Sorted Back-to-Front)
+            state.obstacles.sortedBy { it.y }.forEach { obs ->
+                drawArena3DPillar(
+                    worldX = obs.x,
+                    worldY = obs.y,
+                    worldRadius = obs.radius,
+                    realmColor = realmColor,
+                    perspectiveFactor = perspectiveFactor,
+                    shakeOffset = shakeOffset
                 )
             }
 
-            // 6. Draw Upgraded Blink / Savage Charge Afterimages (踏虚瞬移与裂地冲锋真身残影)
+            // 6. Draw Upgraded Blink / Savage Charge 3D Afterimages (踏虚瞬移残影)
             for (ghost in state.afterimages) {
-                val gPos = Offset(ghost.x * scaleX, ghost.y * scaleY)
+                val gProj = arenaWorldToScreen(ghost.x, ghost.y, 16f * perspectiveFactor, size, perspectiveFactor, shakeOffset)
+                val gPos = gProj.pos
                 val gAlpha = (ghost.ticksRemaining.toFloat() / ghost.maxTicks.coerceAtLeast(1)).coerceIn(0.12f, 0.78f)
-                val ghostBox = 38f
 
                 drawCircle(
                     brush = Brush.radialGradient(
@@ -1684,59 +1685,76 @@ private fun ArenaSandboxCanvas(
                             Color.Transparent
                         ),
                         center = gPos,
-                        radius = 26f
+                        radius = 26f * gProj.depthScale
                     ),
-                    radius = 26f,
+                    radius = 26f * gProj.depthScale,
                     center = gPos
                 )
 
-                // Render actual Spirit Totem Silhouette inside the Afterimage!
-                drawContext.canvas.save()
-                drawContext.canvas.translate(gPos.x - ghostBox / 2f, gPos.y - ghostBox / 2f)
-                drawShanHaiSpiritTotemAt(
+                val ghostCam = Camera3DState(yawRad = animPhase * 0.6f, pitchRad = 0.22f, zoom = gProj.depthScale * 0.85f)
+                drawSpiritFigurine3D(
                     spirit = ghost.spirit,
-                    boxWidth = ghostBox,
-                    boxHeight = ghostBox,
+                    camera = ghostCam,
+                    viewportCenter = gPos,
+                    unitPixels = 22f,
+                    animPhase = animPhase,
                     isMutated = ghost.isMutated,
-                    includeScrollBackdrop = false,
-                    animPhase = animPhase
-                )
-                drawContext.canvas.restore()
-
-                drawCircle(
-                    color = GoldLight.copy(alpha = 0.55f * gAlpha),
-                    radius = 21f,
-                    center = gPos,
-                    style = Stroke(
-                        width = 1.5f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f), 0f)
-                    )
+                    detailLevel = FigurineDetailLevel.ARENA_MINI,
+                    divineBitmaps = divineBitmaps
                 )
             }
 
-            // 7. Draw Upgraded Multi-Pattern Projectiles & Elemental Trails (五态神通法宝弹道精绘)
+            // 7. Draw 3D Parabolic Arcing Projectiles & Ground Shadow Trails (3D立体抛物线弹道与影轨)
             for (proj in state.projectiles) {
                 val pColor = proj.element.color
-                // Ribbon-like glowing comet trail
+                val peakAlt = when {
+                    proj.pattern == SkillTrajectoryPattern.GIANT_SEAL -> 42f
+                    proj.isUltimate -> 34f
+                    else -> 22f
+                } * perspectiveFactor
+
+                // Parabolic comet trail + ground shadow trail
                 proj.trail.forEachIndexed { idx, pt ->
-                    val alpha = (idx + 1).toFloat() / (proj.trail.size + 2)
-                    val trailPos = Offset(pt.first * scaleX, pt.second * scaleY)
+                    val frac = (idx + 1).toFloat() / (proj.trail.size + 2)
+                    val trailAlt = (10f * perspectiveFactor) + sin(frac * PI.toFloat()) * peakAlt
+                    val shadowPt = arenaWorldToScreen(pt.first, pt.second, 0f, size, perspectiveFactor, shakeOffset)
+                    val airPt = arenaWorldToScreen(pt.first, pt.second, trailAlt, size, perspectiveFactor, shakeOffset)
+
+                    if (perspectiveFactor > 0.1f) {
+                        drawOval(
+                            color = InkBlack.copy(alpha = frac * 0.42f),
+                            topLeft = Offset(shadowPt.pos.x - 5f * shadowPt.depthScale, shadowPt.pos.y - 2.5f * shadowPt.depthScale),
+                            size = Size(10f * shadowPt.depthScale, 5f * shadowPt.depthScale)
+                        )
+                    }
                     drawCircle(
-                        color = pColor.copy(alpha = alpha * 0.55f),
-                        radius = (proj.radius * scaleX * (0.35f + 0.45f * alpha)),
-                        center = trailPos
+                        color = pColor.copy(alpha = frac * 0.58f),
+                        radius = (proj.radius * scaleX * airPt.depthScale * (0.35f + 0.48f * frac)),
+                        center = airPt.pos
                     )
                     if (idx % 2 == 0) {
                         drawCircle(
-                            color = GoldLight.copy(alpha = alpha * 0.45f),
-                            radius = (proj.radius * scaleX * 0.25f),
-                            center = trailPos
+                            color = GoldLight.copy(alpha = frac * 0.48f),
+                            radius = (proj.radius * scaleX * airPt.depthScale * 0.25f),
+                            center = airPt.pos
                         )
                     }
                 }
-                val pCenter = Offset(proj.x * scaleX, proj.y * scaleY)
-                val pRad = proj.radius * scaleX
+                val curAlt = (14f * perspectiveFactor) + peakAlt * 0.72f
+                val groundProj = arenaWorldToScreen(proj.x, proj.y, 0f, size, perspectiveFactor, shakeOffset)
+                val airProj = arenaWorldToScreen(proj.x, proj.y, curAlt, size, perspectiveFactor, shakeOffset)
+                val pCenter = airProj.pos
+                val pRad = proj.radius * scaleX * airProj.depthScale
                 val pAngle = atan2(proj.vy, proj.vx)
+
+                // Dark shadow directly beneath the flying 3D projectile
+                if (perspectiveFactor > 0.1f) {
+                    drawOval(
+                        color = InkBlack.copy(alpha = 0.56f),
+                        topLeft = Offset(groundProj.pos.x - pRad * 1.1f, groundProj.pos.y - pRad * 0.48f),
+                        size = Size(pRad * 2.2f, pRad * 0.96f)
+                    )
+                }
 
                 when (proj.pattern) {
                     SkillTrajectoryPattern.PIERCING_LANCE -> {
@@ -1851,125 +1869,129 @@ private fun ArenaSandboxCanvas(
                 }
             }
 
-            // 8. Draw Fighters (Blue & Red AI Spirit Agents with Rotating Foot-Arrays & High-Detail Totems)
-            listOf(blue to JadePrimary, red to CinnabarTertiary).forEach { (fighter, sideColor) ->
-                val fPos = Offset(fighter.x * scaleX, fighter.y * scaleY)
-                val radius = 23f
-                val isAscendedMutant = fighter.doctrine.generation >= 4
+            // 8. Depth-Sorted 3D Sculpted Spirit Figurines on the 3D Arena Floor (青朱双方3D手办实景交锋)
+            listOf(blue to JadePrimary, red to CinnabarTertiary)
+                .sortedBy { it.first.y }
+                .forEach { (fighter, sideColor) ->
+                    val groundProj = arenaWorldToScreen(fighter.x, fighter.y, 0f, size, perspectiveFactor, shakeOffset)
+                    val hoverAlt = (22f + sin(animPhase * 2f + fighter.x * 0.01f) * 4f) * (0.25f + 0.75f * perspectiveFactor)
+                    val bodyProj = arenaWorldToScreen(fighter.x, fighter.y, hoverAlt, size, perspectiveFactor, shakeOffset)
+                    val gPos = groundProj.pos
+                    val fPos = bodyProj.pos
+                    val radius = 23f * groundProj.depthScale
+                    val squashY = 1f - 0.42f * perspectiveFactor
+                    val isAscendedMutant = fighter.doctrine.generation >= 4
 
-                // Preferred Combat Range Ring
-                val prefRangePx = (135f + fighter.doctrine.preferredRange * 260f) * scaleX
-                drawCircle(
-                    color = sideColor.copy(alpha = 0.09f),
-                    radius = prefRangePx,
-                    center = fPos,
-                    style = Stroke(width = 1f)
-                )
-
-                // Rotating Elemental Foot-Array Halo under Fighter
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            fighter.spirit.element.color.copy(alpha = 0.36f),
-                            sideColor.copy(alpha = 0.16f),
-                            Color.Transparent
+                    // Perspective Elliptical Ground Shadow & Rotating Elemental Foot-Array
+                    drawOval(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                InkBlack.copy(alpha = 0.80f),
+                                fighter.spirit.element.color.copy(alpha = 0.34f),
+                                Color.Transparent
+                            ),
+                            center = gPos,
+                            radius = radius * 1.65f
                         ),
-                        center = fPos,
-                        radius = radius + 12f
-                    ),
-                    radius = radius + 12f,
-                    center = fPos
-                )
-                drawCircle(
-                    color = (if (isAscendedMutant) GoldLight else sideColor).copy(alpha = 0.65f),
-                    radius = radius + 6f,
-                    center = fPos,
-                    style = Stroke(
-                        width = 1.5f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 5f), animPhase * 22f)
+                        topLeft = Offset(gPos.x - radius * 1.5f, gPos.y - radius * 1.5f * squashY),
+                        size = Size(radius * 3.0f, radius * 3.0f * squashY)
                     )
-                )
-
-                // Golden Lotus Shield Barrier if active
-                if (fighter.shield > 1f) {
-                    drawCircle(
-                        color = GoldLight.copy(alpha = 0.55f),
-                        radius = radius + 11f,
-                        center = fPos,
-                        style = Stroke(width = 3.2f)
+                    drawOval(
+                        color = (if (isAscendedMutant) GoldLight else sideColor).copy(alpha = 0.72f),
+                        topLeft = Offset(gPos.x - (radius + 6f), gPos.y - (radius + 6f) * squashY),
+                        size = Size((radius + 6f) * 2f, (radius + 6f) * 2f * squashY),
+                        style = Stroke(
+                            width = 1.6f,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 5f), animPhase * 22f)
+                        )
                     )
+
+                    // Directional Golden Sword-Tip Facing Pointer on Arena Floor
+                    val pointerTip = Offset(
+                        gPos.x + cos(fighter.facingAngleRad) * (radius + 14f),
+                        gPos.y + sin(fighter.facingAngleRad) * (radius + 14f) * squashY
+                    )
+                    val pointerLeft = Offset(
+                        gPos.x + cos(fighter.facingAngleRad - 0.28f) * (radius + 3f),
+                        gPos.y + sin(fighter.facingAngleRad - 0.28f) * (radius + 3f) * squashY
+                    )
+                    val pointerRight = Offset(
+                        gPos.x + cos(fighter.facingAngleRad + 0.28f) * (radius + 3f),
+                        gPos.y + sin(fighter.facingAngleRad + 0.28f) * (radius + 3f) * squashY
+                    )
+                    val pointerPath = Path().apply {
+                        moveTo(pointerTip.x, pointerTip.y)
+                        lineTo(pointerLeft.x, pointerLeft.y)
+                        lineTo(pointerRight.x, pointerRight.y)
+                        close()
+                    }
+                    drawPath(pointerPath, color = GoldLight)
+                    drawPath(pointerPath, color = sideColor, style = Stroke(width = 1.1f))
+
+                    // True 3D Sculpted Spirit Figurine facing toward target with subtle combat pitch!
+                    val fighterYaw = -(fighter.facingAngleRad - PI.toFloat() * 0.5f)
+                    val fighterCam = Camera3DState(
+                        yawRad = fighterYaw,
+                        pitchRad = 0.20f + 0.14f * perspectiveFactor,
+                        zoom = bodyProj.depthScale * 1.08f,
+                        fovDistance = 4.6f
+                    )
+                    drawSpiritFigurine3D(
+                        spirit = fighter.spirit,
+                        camera = fighterCam,
+                        viewportCenter = fPos,
+                        unitPixels = 28f,
+                        animPhase = animPhase,
+                        isMutated = isAscendedMutant,
+                        detailLevel = FigurineDetailLevel.ARENA_MINI,
+                        divineBitmaps = divineBitmaps
+                    )
+
+                    // 3D Golden Lotus Dome Shield Barrier if active
+                    if (fighter.shield > 1f) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color.Transparent, GoldLight.copy(alpha = 0.28f), GoldLight.copy(alpha = 0.65f)),
+                                center = fPos,
+                                radius = radius + 12f
+                            ),
+                            radius = radius + 12f,
+                            center = fPos
+                        )
+                        drawCircle(
+                            color = GoldLight.copy(alpha = 0.72f),
+                            radius = radius + 12f,
+                            center = fPos,
+                            style = Stroke(width = 2.4f)
+                        )
+                    }
+
+                    // Overhead Dual HP + Mana Bars floating cleanly above the 3D Figurine
+                    val barW = 50f * bodyProj.depthScale
+                    val hpBarH = 5.5f
+                    val mpBarH = 3.0f
+                    val hpTopLeft = Offset(fPos.x - barW / 2f, fPos.y - radius * 1.45f - 14f)
+                    val mpTopLeft = Offset(fPos.x - barW / 2f, fPos.y - radius * 1.45f - 7.5f)
+
+                    drawRect(color = InkBlack.copy(alpha = 0.88f), topLeft = hpTopLeft, size = Size(barW, hpBarH + mpBarH + 1.5f))
+                    val hpPct = (fighter.hp / fighter.maxHp).coerceIn(0f, 1f)
+                    drawRect(color = sideColor, topLeft = hpTopLeft, size = Size(barW * hpPct, hpBarH))
+                    val mpPct = (fighter.mana / 100f).coerceIn(0f, 1f)
+                    drawRect(color = GoldLight, topLeft = mpTopLeft, size = Size(barW * mpPct, mpBarH))
                 }
-
-                // Obsidian Token Backing
-                drawCircle(
-                    color = InkBlack,
-                    radius = radius + 1f,
-                    center = fPos
-                )
-
-                // High-Detail Gongbi Spirit Totem inside the Token
-                val totemBox = radius * 2.12f
-                drawContext.canvas.save()
-                drawContext.canvas.translate(fPos.x - totemBox / 2f, fPos.y - totemBox / 2f)
-                drawShanHaiSpiritTotemAt(
-                    spirit = fighter.spirit,
-                    boxWidth = totemBox,
-                    boxHeight = totemBox,
-                    isMutated = isAscendedMutant,
-                    includeScrollBackdrop = false,
-                    animPhase = animPhase
-                )
-                drawContext.canvas.restore()
-
-                // Token Gilded Rim
-                drawCircle(
-                    color = if (isAscendedMutant) GoldLight else sideColor,
-                    radius = radius + 1f,
-                    center = fPos,
-                    style = Stroke(width = 2.6f)
-                )
-
-                // Directional Golden Sword-Tip Facing Pointer
-                val pointerTip = Offset(
-                    fPos.x + cos(fighter.facingAngleRad) * (radius + 13f),
-                    fPos.y + sin(fighter.facingAngleRad) * (radius + 13f)
-                )
-                val pointerLeft = Offset(
-                    fPos.x + cos(fighter.facingAngleRad - 0.26f) * (radius + 2f),
-                    fPos.y + sin(fighter.facingAngleRad - 0.26f) * (radius + 2f)
-                )
-                val pointerRight = Offset(
-                    fPos.x + cos(fighter.facingAngleRad + 0.26f) * (radius + 2f),
-                    fPos.y + sin(fighter.facingAngleRad + 0.26f) * (radius + 2f)
-                )
-                val pointerPath = Path().apply {
-                    moveTo(pointerTip.x, pointerTip.y)
-                    lineTo(pointerLeft.x, pointerLeft.y)
-                    lineTo(pointerRight.x, pointerRight.y)
-                    close()
-                }
-                drawPath(pointerPath, color = GoldLight)
-                drawPath(pointerPath, color = sideColor, style = Stroke(width = 1.2f))
-
-                // Overhead Dual HP + Mana Bars
-                val barW = 48f
-                val hpBarH = 5.5f
-                val mpBarH = 3.0f
-                val hpTopLeft = Offset(fPos.x - barW / 2f, fPos.y - radius - 16f)
-                val mpTopLeft = Offset(fPos.x - barW / 2f, fPos.y - radius - 9.5f)
-
-                drawRect(color = InkBlack.copy(alpha = 0.85f), topLeft = hpTopLeft, size = Size(barW, hpBarH + mpBarH + 1.5f))
-                val hpPct = (fighter.hp / fighter.maxHp).coerceIn(0f, 1f)
-                drawRect(color = sideColor, topLeft = hpTopLeft, size = Size(barW * hpPct, hpBarH))
-                val mpPct = (fighter.mana / 100f).coerceIn(0f, 1f)
-                drawRect(color = GoldLight, topLeft = mpTopLeft, size = Size(barW * mpPct, mpBarH))
-            }
         }
 
         // Overlay Battlefield Hazard Labels, Domain Labels, Ancient Seal-Script Mantra Stamps, Tactical Intent Labels & Floating Texts
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val w = maxWidth
             val h = maxHeight
+            val density = LocalDensity.current
+            val pxSize = with(density) { Size(w.toPx(), h.toPx()) }
+
+            fun worldToDp(wx: Float, wy: Float, altZ: Float = 0f): Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp> {
+                val p = arenaWorldToScreen(wx, wy, altZ, pxSize, perspectiveFactor, shakeOffset).pos
+                return with(density) { p.x.toDp() to p.y.toDp() }
+            }
 
             // Top-left Active Battlefield Watermark Tag
             Surface(
@@ -1979,7 +2001,7 @@ private fun ArenaSandboxCanvas(
                 modifier = Modifier.padding(6.dp)
             ) {
                 Text(
-                    text = "「${realm.sealGlyph}」${realm.name} · ${realm.subtitle}",
+                    text = "「${realm.sealGlyph}」${realm.name} · ${cameraMode.label}",
                     color = GoldLight,
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
@@ -1989,8 +2011,9 @@ private fun ArenaSandboxCanvas(
 
             // Battlefield Interactive Hazard Labels
             state.hazards.forEach { hazard ->
-                val hx = (w * (hazard.x / 1000f) - 26.dp).coerceIn(4.dp, w - 68.dp)
-                val hy = (h * (hazard.y / 620f) - 8.dp).coerceIn(4.dp, h - 22.dp)
+                val (hxRaw, hyRaw) = worldToDp(hazard.x, hazard.y)
+                val hx = (hxRaw - 26.dp).coerceIn(4.dp, w - 68.dp)
+                val hy = (hyRaw - 8.dp).coerceIn(4.dp, h - 22.dp)
                 Text(
                     text = "❖${hazard.label}",
                     color = GoldLight.copy(alpha = 0.82f),
@@ -2002,8 +2025,9 @@ private fun ArenaSandboxCanvas(
 
             // Persistent Law Domain Labels
             state.domainZones.forEach { zone ->
-                val zx = (w * (zone.x / 1000f) - 42.dp).coerceIn(4.dp, w - 92.dp)
-                val zy = (h * (zone.y / 620f) + 18.dp).coerceIn(4.dp, h - 22.dp)
+                val (zxRaw, zyRaw) = worldToDp(zone.x, zone.y)
+                val zx = (zxRaw - 42.dp).coerceIn(4.dp, w - 92.dp)
+                val zy = (zyRaw + 14.dp).coerceIn(4.dp, h - 22.dp)
                 Surface(
                     shape = RoundedCornerShape(4.dp),
                     color = InkBlack.copy(alpha = 0.85f),
@@ -2022,8 +2046,9 @@ private fun ArenaSandboxCanvas(
 
             // Ancient Seal-Script Mantra Stamps (古籍篆字真言法印 · 双框描金朱砂印)
             state.sealEffects.forEach { seal ->
-                val sx = (w * (seal.x / 1000f) - 24.dp).coerceIn(6.dp, w - 68.dp)
-                val sy = (h * (seal.y / 620f) - 22.dp).coerceIn(6.dp, h - 54.dp)
+                val (sxRaw, syRaw) = worldToDp(seal.x, seal.y, 18f * perspectiveFactor)
+                val sx = (sxRaw - 24.dp).coerceIn(6.dp, w - 68.dp)
+                val sy = (syRaw - 22.dp).coerceIn(6.dp, h - 54.dp)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.offset(x = sx, y = sy)
@@ -2069,14 +2094,12 @@ private fun ArenaSandboxCanvas(
                 state.fighterBlue to JadeLight,
                 state.fighterRed to CinnabarLight
             ).forEach { (fighter, color) ->
-                val xDp = w * (fighter.x / 1000f)
-                val yDp = h * (fighter.y / 620f)
-
+                val (xDp, yDp) = worldToDp(fighter.x, fighter.y, 0f)
                 Surface(
                     shape = RoundedCornerShape(4.dp),
                     color = InkBlack.copy(alpha = 0.82f),
                     border = androidx.compose.foundation.BorderStroke(0.6.dp, color.copy(alpha = 0.7f)),
-                    modifier = Modifier.offset(x = (xDp - 38.dp).coerceIn(4.dp, w - 82.dp), y = (yDp + 15.dp).coerceIn(4.dp, h - 22.dp))
+                    modifier = Modifier.offset(x = (xDp - 38.dp).coerceIn(4.dp, w - 82.dp), y = (yDp + 10.dp).coerceIn(4.dp, h - 22.dp))
                 ) {
                     Text(
                         text = fighter.currentIntent,
@@ -2090,8 +2113,9 @@ private fun ArenaSandboxCanvas(
 
             // Floating Combat Damage / Skill Callout Badges
             state.floatingTexts.forEach { ft ->
-                val fx = (w * (ft.x / 1000f) - 24.dp).coerceIn(6.dp, w - 68.dp)
-                val fy = (h * (ft.y / 620f) - 10.dp).coerceIn(6.dp, h - 24.dp)
+                val (fxRaw, fyRaw) = worldToDp(ft.x, ft.y, 28f * perspectiveFactor)
+                val fx = (fxRaw - 24.dp).coerceIn(6.dp, w - 68.dp)
+                val fy = (fyRaw - 10.dp).coerceIn(6.dp, h - 24.dp)
                 Text(
                     text = ft.text,
                     color = when {

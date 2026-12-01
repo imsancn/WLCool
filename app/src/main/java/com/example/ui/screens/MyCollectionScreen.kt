@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,13 +19,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.CapturedPetEntity
+import com.example.ui.components.Card3DTiltParallaxContainer
 import com.example.ui.components.ElementBadge
 import com.example.ui.components.RarityBadge
+import com.example.ui.components.ShanHaiInkWeatherBackdrop
 import com.example.ui.components.ShanHaiSpiritPortrait
+import com.example.ui.components.TouchInkRipple
+import com.example.ui.components.drawCardInkWashDiffusion
+import com.example.ui.components.drawCelestialLightShafts
+import com.example.ui.components.drawXuanPaperInkWashFilter
+import com.example.ui.components.observeInkRipples
+import com.example.ui.components.resolveWeatherFromCelestial
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.WanlingViewModel
 
@@ -60,56 +71,103 @@ fun MyCollectionScreen(
         }
     }
 
-    LazyColumn(
+    val celestialState by viewModel.celestialState.collectAsState()
+    val weather = resolveWeatherFromCelestial(celestialState)
+    val touchRipples = remember { mutableStateListOf<TouchInkRipple>() }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .observeInkRipples { pos ->
+                val now = System.currentTimeMillis()
+                touchRipples.removeAll { now - it.createdAtMs > 1400L }
+                touchRipples.add(TouchInkRipple(position = pos, createdAtMs = now))
+                if (touchRipples.size > 6) {
+                    touchRipples.removeAt(0)
+                }
+            }
     ) {
-        // Master Wanling Title Card
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant),
-                border = androidx.compose.foundation.BorderStroke(1.dp, GoldSecondary.copy(alpha = 0.5f))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(JadePrimary.copy(alpha = 0.2f), InkSurfaceVariant)
-                            )
-                        )
-                        .padding(16.dp)
+        ShanHaiInkWeatherBackdrop(
+            celestialState = celestialState,
+            touchRipples = touchRipples
+        )
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Master Wanling Title Card
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant.copy(alpha = 0.90f)),
+                    border = BorderStroke(1.2.dp, GoldSecondary.copy(alpha = 0.65f))
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            drawXuanPaperInkWashFilter(
+                                primaryAccent = JadePrimary,
+                                secondaryAccent = GoldLight,
+                                skyTint = weather.skyTint,
+                                phase = 0.8f,
+                                vortexIntensity = 0f
+                            )
+                            drawCelestialLightShafts(
+                                accentColor = GoldLight,
+                                secondaryColor = JadeLight,
+                                phase = 0.8f
+                            )
+                            drawCardInkWashDiffusion(
+                                elementColor = JadePrimary,
+                                rarityColor = GoldLight,
+                                isCaptured = true,
+                                isCelestialMatched = true,
+                                phase = 1.2f
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 18.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column {
-                                Text(text = "万灵谱 · 御灵仙位", color = TextSecondary, fontSize = 11.sp)
-                                Text(
-                                    text = rankTitle,
-                                    color = GoldLight,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Surface(
-                                shape = CircleShape,
-                                color = InkCard,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, GoldSecondary),
-                                modifier = Modifier.size(46.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(text = "御", color = GoldLight, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Column {
+                                    Text(text = "万灵谱 · 御灵仙位", color = TextSecondary, fontSize = 11.sp)
+                                    Text(
+                                        text = rankTitle,
+                                        color = GoldLight,
+                                        fontSize = 18.sp,
+                                        fontFamily = FontFamily.Serif,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.8.sp
+                                    )
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = InkCard,
+                                    border = BorderStroke(1.5.dp, GoldLight),
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "御",
+                                            color = GoldLight,
+                                            fontSize = 19.sp,
+                                            fontFamily = FontFamily.Serif,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
-                        }
 
                         // Progress
                         val progress = distinctCapturedCount.toFloat() / totalCount
@@ -200,48 +258,69 @@ fun MyCollectionScreen(
             items(filteredList, key = { it.id }) { pet ->
                 val spirit = allSpirits.find { it.id == pet.spiritId }
                 if (spirit != null) {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("captured_pet_card_${pet.id}"),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = InkCard),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, InkBorder)
+                    val isCelestialMatched = spirit.element == celestialState.elementAffinity
+                    Card3DTiltParallaxContainer(
+                        modifier = Modifier.fillMaxWidth(),
+                        accentColor = if (isCelestialMatched) GoldLight else spirit.element.color,
+                        ambientPhase = (pet.id % 6) * 1.05f
                     ) {
-                        Row(
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // Bespoke Shan Hai Jing Portrait
-                            ShanHaiSpiritPortrait(
-                                spirit = spirit,
-                                size = 56.dp,
-                                isMutated = pet.isMutatedVariant,
-                                showSealStamp = true
+                                .testTag("captured_pet_card_${pet.id}"),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = InkCard.copy(alpha = 0.90f)),
+                            border = BorderStroke(
+                                width = if (isCelestialMatched) 1.2.dp else 1.dp,
+                                color = if (isCelestialMatched) GoldSecondary.copy(alpha = 0.72f) else InkBorder
                             )
+                        ) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                drawCardInkWashDiffusion(
+                                    elementColor = spirit.element.color,
+                                    rarityColor = spirit.rarity.color,
+                                    isCaptured = true,
+                                    isCelestialMatched = isCelestialMatched,
+                                    phase = (pet.id % 6) * 0.9f
+                                )
+                            }
 
-                            // Details
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 15.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                // Bespoke Shan Hai Jing Portrait
+                                ShanHaiSpiritPortrait(
+                                    spirit = spirit,
+                                    size = 56.dp,
+                                    isMutated = pet.isMutatedVariant,
+                                    showSealStamp = true
+                                )
+
+                                // Details
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Text(
-                                        text = pet.customNickname,
-                                        color = TextPrimary,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    if (pet.customNickname != spirit.name) {
-                                        Text(text = "(${spirit.name})", color = TextTertiary, fontSize = 11.sp)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = pet.customNickname,
+                                            color = TextPrimary,
+                                            fontSize = 15.sp,
+                                            fontFamily = FontFamily.Serif,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        if (pet.customNickname != spirit.name) {
+                                            Text(text = "(${spirit.name})", color = TextTertiary, fontSize = 11.sp)
+                                        }
                                     }
-                                }
 
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -339,6 +418,9 @@ fun MyCollectionScreen(
                                         tint = TextTertiary,
                                         modifier = Modifier.size(16.dp)
                                     )
+                                }
+                            }
+                                    }
                                 }
                             }
                         }

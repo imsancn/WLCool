@@ -148,10 +148,33 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
         val bonusDescription: String
     )
 
-    private val _celestialState = MutableStateFlow(
-        CelestialState("子夜时分", SpiritElement.WATER, "玄水天雨", "水系灵兽捕获率 +25%，雷系法威增强")
+    private val celestialCycles = listOf(
+        CelestialState("子夜", SpiritElement.WATER, "玄冥暴雨", "水系灵脉沸腾，水系灵兽捕获率+25%"),
+        CelestialState("寅卯破晓", SpiritElement.WOOD, "紫气东来", "苍木逢春，木系灵宠出现率大增"),
+        CelestialState("午时", SpiritElement.FIRE, "大日凌空", "纯阳离火充盈，火系灵宠战力飙升"),
+        CelestialState("未申", SpiritElement.EARTH, "山岳凝罡", "厚土重铠坚凝，土系灵宠防御翻倍"),
+        CelestialState("酉时夕照", SpiritElement.METAL, "太白金芒", "庚金兵伐煞气冲天，金系伤害+30%"),
+        CelestialState("戌亥夜幕", SpiritElement.THUNDER, "九天惊雷", "万钧霹雳贯穿幽冥，雷系仙兽现世")
     )
+    private var celestialCycleIndex = 0
+
+    private val _celestialState = MutableStateFlow(celestialCycles[0])
     val celestialState: StateFlow<CelestialState> = _celestialState.asStateFlow()
+
+    // Capture Seal & Ink Vortex Ritual State (万象收摄水墨漩涡仪式状态)
+    data class CaptureRitualState(
+        val spiritId: String,
+        val spiritName: String,
+        val useMasterGourd: Boolean,
+        val isRunning: Boolean,
+        val stageLabel: String,
+        val progress: Float,
+        val isSuccess: Boolean,
+        val potentialIV: Int? = null
+    )
+
+    private val _captureRitualState = MutableStateFlow<CaptureRitualState?>(null)
+    val captureRitualState: StateFlow<CaptureRitualState?> = _captureRitualState.asStateFlow()
 
     // =========================================================================
     // AGENTANK AUTONOMOUS SYSTEM & 2D SANDBOX ARENA MODELS
@@ -2807,21 +2830,19 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
 
     private fun startCelestialClock() {
         viewModelScope.launch {
-            val celestialCycles = listOf(
-                CelestialState("子夜", SpiritElement.WATER, "玄冥暴雨", "水系灵脉沸腾，水系灵兽捕获率+25%"),
-                CelestialState("寅卯破晓", SpiritElement.WOOD, "紫气东来", "苍木逢春，木系灵宠出现率大增"),
-                CelestialState("午时", SpiritElement.FIRE, "大日凌空", "纯阳离火充盈，火系灵宠战力飙升"),
-                CelestialState("未申", SpiritElement.EARTH, "山岳凝罡", "厚土重铠坚凝，土系灵宠防御翻倍"),
-                CelestialState("酉时夕照", SpiritElement.METAL, "太白金芒", "庚金兵伐煞气冲天，金系伤害+30%"),
-                CelestialState("戌亥夜幕", SpiritElement.THUNDER, "九天惊雷", "万钧霹雳贯穿幽冥，雷系仙兽现世")
-            )
-            var index = 0
             while (true) {
-                _celestialState.value = celestialCycles[index % celestialCycles.size]
-                index++
+                _celestialState.value = celestialCycles[celestialCycleIndex % celestialCycles.size]
+                celestialCycleIndex++
                 delay(30000)
             }
         }
+    }
+
+    fun cycleCelestialWeather() {
+        celestialCycleIndex = (celestialCycleIndex + 1) % celestialCycles.size
+        val next = celestialCycles[celestialCycleIndex]
+        _celestialState.value = next
+        showToast("【天机流转】时辰已移至「${next.shichen} · ${next.weather}」，${next.bonusDescription}")
     }
 
     // =========================================================================
@@ -2850,6 +2871,9 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectSpiritDetail(spirit: SpiritPet?) {
         _selectedSpiritDetail.value = spirit
+        if (spirit == null) {
+            _captureRitualState.value = null
+        }
     }
 
     fun showToast(msg: String) {
@@ -2877,6 +2901,30 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
                 showToast("【万象收摄】恭喜仙友！成功收服【${spirit.name}】！天道潜能评分：${pet.potentialIV}分！")
             } else {
                 showToast("灵兽机敏逃遁！未能在灵葫合拢前锁入，获得补偿灵气微末。")
+            }
+
+            // Trigger 3-Stage Ink-Wash Vortex & Celestial Seal Ritual Animation
+            val totalSteps = 16
+            for (step in 1..totalSteps) {
+                val prog = step / totalSteps.toFloat()
+                val stageText = when {
+                    prog < 0.45f -> "【第一重 · 墨龙聚渊】宣纸宿墨翻涌，漫天微缩灵气向阵眼坍缩..."
+                    prog < 0.82f -> if (useMasterGourd) "【第二重 · 九天锁灵】八荒古篆金印旋转镇压，天象异动雷芒贯顶..."
+                    else "【第二重 · 灵葫结印】万象灵葫祭起，水墨法阵锁拿真形..."
+                    else -> if (success) "【第三重 · 乾坤定鼎】金芒破墨，成功缔结山海主仆灵契！"
+                    else "【第三重 · 化雾遁走】灵兽挣脱墨涡残影，遁入山海云雾..."
+                }
+                _captureRitualState.value = CaptureRitualState(
+                    spiritId = spirit.id,
+                    spiritName = spirit.name,
+                    useMasterGourd = useMasterGourd,
+                    isRunning = step < totalSteps,
+                    stageLabel = stageText,
+                    progress = prog,
+                    isSuccess = success,
+                    potentialIV = pet?.potentialIV
+                )
+                delay(75)
             }
         }
     }

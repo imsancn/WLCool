@@ -13,6 +13,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,8 +23,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -137,8 +141,10 @@ class MainActivity : ComponentActivity() {
                                         ) {
                                             Text(
                                                 text = stringResource(R.string.app_name),
-                                                fontSize = 20.sp,
+                                                fontSize = 21.sp,
+                                                fontFamily = FontFamily.Serif,
                                                 fontWeight = FontWeight.Bold,
+                                                letterSpacing = 1.5.sp,
                                                 color = GoldLight
                                             )
                                             Surface(
@@ -154,7 +160,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                         Text(
-                                            text = "山海万灵 · 2D沙盘自演化与全托管生态",
+                                            text = "山海万灵 · 3D手办演武与全托管生态",
                                             fontSize = 11.sp,
                                             color = TextSecondary
                                         )
@@ -190,50 +196,67 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     bottomBar = {
-                        NavigationBar(
-                            containerColor = InkSurface,
-                            contentColor = TextPrimary,
-                            windowInsets = WindowInsets.navigationBars,
-                            tonalElevation = 6.dp
-                        ) {
-                            val items = listOf(
-                                NavigationItem(0, "演武", Icons.Filled.SportsKabaddi, Icons.Outlined.SportsKabaddi, "nav_arena"),
-                                NavigationItem(1, "图鉴", Icons.Filled.MenuBook, Icons.Outlined.MenuBook, "nav_bestiary"),
-                                NavigationItem(2, "育灵", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_breeding"),
-                                NavigationItem(3, "阵法", Icons.Filled.Shield, Icons.Outlined.Shield, "nav_formation"),
-                                NavigationItem(4, "远游", Icons.Filled.Explore, Icons.Outlined.Explore, "nav_expedition"),
-                                NavigationItem(5, "灵录", Icons.Filled.Pets, Icons.Outlined.Pets, "nav_collection")
+                        Column {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(
+                                                Color.Transparent,
+                                                GoldSecondary.copy(alpha = 0.55f),
+                                                JadePrimary.copy(alpha = 0.45f),
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
                             )
-
-                            items.forEach { item ->
-                                val selected = currentTab == item.index
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { viewModel.setTab(item.index) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) item.activeIcon else item.inactiveIcon,
-                                            contentDescription = item.label,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = item.label,
-                                            fontSize = 10.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                            maxLines = 1
-                                        )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = InkBlack,
-                                        selectedTextColor = JadeLight,
-                                        indicatorColor = if (item.index == 0 || item.index == 2) GoldSecondary else JadePrimary,
-                                        unselectedIconColor = TextTertiary,
-                                        unselectedTextColor = TextTertiary
-                                    ),
-                                    modifier = Modifier.testTag(item.testTag)
+                            NavigationBar(
+                                containerColor = InkSurface,
+                                contentColor = TextPrimary,
+                                windowInsets = WindowInsets.navigationBars,
+                                tonalElevation = 6.dp
+                            ) {
+                                val items = listOf(
+                                    NavigationItem(0, "演武", Icons.Filled.SportsKabaddi, Icons.Outlined.SportsKabaddi, "nav_arena"),
+                                    NavigationItem(1, "图鉴", Icons.Filled.MenuBook, Icons.Outlined.MenuBook, "nav_bestiary"),
+                                    NavigationItem(2, "育灵", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_breeding"),
+                                    NavigationItem(3, "阵法", Icons.Filled.Shield, Icons.Outlined.Shield, "nav_formation"),
+                                    NavigationItem(4, "远游", Icons.Filled.Explore, Icons.Outlined.Explore, "nav_expedition"),
+                                    NavigationItem(5, "灵录", Icons.Filled.Pets, Icons.Outlined.Pets, "nav_collection")
                                 )
+
+                                items.forEach { item ->
+                                    val selected = currentTab == item.index
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { viewModel.setTab(item.index) },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) item.activeIcon else item.inactiveIcon,
+                                                contentDescription = item.label,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = item.label,
+                                                fontSize = 10.sp,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                                maxLines = 1
+                                            )
+                                        },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = InkBlack,
+                                            selectedTextColor = JadeLight,
+                                            indicatorColor = if (item.index == 0 || item.index == 2) GoldSecondary else JadePrimary,
+                                            unselectedIconColor = TextTertiary,
+                                            unselectedTextColor = TextTertiary
+                                        ),
+                                        modifier = Modifier.testTag(item.testTag)
+                                    )
+                                }
                             }
                         }
                     },
@@ -276,6 +299,7 @@ class MainActivity : ComponentActivity() {
 
                     selectedSpirit?.let { spirit ->
                         val capturedIds by viewModel.capturedSpiritIds.collectAsState()
+                        val captureRitualState by viewModel.captureRitualState.collectAsState()
                         SpiritDetailBottomSheet(
                             spirit = spirit,
                             isCaptured = capturedIds.contains(spirit.id),
@@ -284,7 +308,9 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { viewModel.selectSpiritDetail(null) },
                             onAttemptCapture = { useMasterGourd ->
                                 viewModel.captureSpirit(spirit, useMasterGourd = useMasterGourd)
-                            }
+                            },
+                            captureRitualState = captureRitualState,
+                            onCycleWeather = { viewModel.cycleCelestialWeather() }
                         )
                     }
 

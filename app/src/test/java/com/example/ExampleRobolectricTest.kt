@@ -62,4 +62,38 @@ class ExampleRobolectricTest {
     org.junit.Assert.assertTrue(periodicResult.skillAdjustments.isNotEmpty())
     org.junit.Assert.assertTrue(periodicResult.rawStructuredJson.contains("recommendedFormationSpiritIds"))
   }
+
+  @Test
+  fun `miniature weather and realm micro-climate resolve accurately`() {
+    val spirits = com.example.data.local.DefaultSpiritsData.spirits
+    val yinglong = spirits.first { it.id == "yinglong" }
+    val zhuque = spirits.first { it.id == "zhuque" }
+
+    val waterState = com.example.ui.viewmodel.WanlingViewModel.CelestialState(
+      "子夜",
+      com.example.data.model.SpiritElement.WATER,
+      "玄冥暴雨",
+      "水系灵脉沸腾"
+    )
+    val thunderState = com.example.ui.viewmodel.WanlingViewModel.CelestialState(
+      "戌亥夜幕",
+      com.example.data.model.SpiritElement.THUNDER,
+      "九天惊雷",
+      "雷系仙兽现世"
+    )
+
+    assertEquals(
+      com.example.ui.components.MiniatureWeatherType.RAIN_MIST,
+      com.example.ui.components.resolveWeatherFromCelestial(waterState)
+    )
+    assertEquals(
+      com.example.ui.components.MiniatureWeatherType.THUNDER_STORM,
+      com.example.ui.components.resolveWeatherFromCelestial(thunderState)
+    )
+
+    val yinglongClimate = com.example.ui.components.resolveRealmMicroClimate(yinglong)
+    val zhuqueClimate = com.example.ui.components.resolveRealmMicroClimate(zhuque)
+    org.junit.Assert.assertNotNull(yinglongClimate.realmTitle)
+    org.junit.Assert.assertEquals(com.example.ui.components.RealmMicroClimate.NANMING_VOLCANO, zhuqueClimate)
+  }
 }
