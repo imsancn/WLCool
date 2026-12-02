@@ -1,11 +1,17 @@
 package com.example.ui.components
 
+import android.content.res.Resources
+import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -18,13 +24,13 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -34,12 +40,14 @@ import com.example.ui.theme.CinnabarLight
 import com.example.ui.theme.GoldDark
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.InkBlack
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Resolves the bundled ultra-HD museum-grade dark-studio collectible figurine drawable
+ * Resolves the bundled museum-grade dark-studio collectible figurine drawable
  * for the 5 flagship Divine Beasts (五大核心神兽).
  * Returns null for World Bosses or the other 13 spirits, which use the Multi-Layer Sculpted Jade Relief Engine.
  */
@@ -59,32 +67,79 @@ fun resolveDivineFigurineDrawable(spirit: SpiritPet): Int? {
 fun hasUltraHdFigurine(spirit: SpiritPet): Boolean = resolveDivineFigurineDrawable(spirit) != null
 
 /**
- * Decodes and caches all 5 Divine Beast ultra-HD figurine ImageBitmaps once per composition
- * for silky 60fps Canvas rendering in Taixu 3D Arena and Formation 3D Lotus Stage.
+ * Process-wide cache of downsampled Canvas token bitmaps for the 5 Divine Beasts.
+ * Avoids main-thread decoding jank and prevents re-decoding on every tab switch.
+ */
+object DivineFigurineBitmapCache {
+    @Volatile
+    private var cached: Map<String, ImageBitmap>? = null
+
+    fun peek(): Map<String, ImageBitmap>? = cached
+
+    suspend fun load(resources: Resources): Map<String, ImageBitmap> {
+        cached?.let { return it }
+        return withContext(Dispatchers.IO) {
+            cached?.let { return@withContext it }
+            val entries = listOf(
+                "yinglong" to R.drawable.img_figurine_yinglong,
+                "zhuque" to R.drawable.img_figurine_zhuque,
+                "baihu" to R.drawable.img_figurine_baihu,
+                "xuanwu" to R.drawable.img_figurine_xuanwu,
+                "kunpeng" to R.drawable.img_figurine_kunpeng
+            )
+            val decoded = buildMap {
+                for ((id, resId) in entries) {
+                    val opts = BitmapFactory.Options().apply {
+                        // Assets are 512x512 in drawable-nodpi; sample down to 256x256 for crisp Arena/Formation tokens (~1.3 MB total RAM).
+                        inSampleSize = 2
+                        inScaled = false
+                    }
+                    BitmapFactory.decodeResource(resources, resId, opts)?.let { bmp ->
+                        put(id, bmp.asImageBitmap())
+                    }
+                }
+            }
+            if (decoded.isNotEmpty()) {
+                cached = decoded
+            }
+            decoded
+        }
+    }
+}
+
+/**
+ * Asynchronously loads and remembers the cached downsampled Divine Beast figurine ImageBitmaps
+ * without blocking the main thread or re-decoding across tab switches.
  */
 @Composable
 fun rememberDivineFigurineBitmaps(): Map<String, ImageBitmap> {
     val context = LocalContext.current
     val resources = context.resources
-    return remember(resources) {
-        mapOf(
-            "yinglong" to ImageBitmap.imageResource(resources, R.drawable.img_figurine_yinglong),
-            "zhuque" to ImageBitmap.imageResource(resources, R.drawable.img_figurine_zhuque),
-            "baihu" to ImageBitmap.imageResource(resources, R.drawable.img_figurine_baihu),
-            "xuanwu" to ImageBitmap.imageResource(resources, R.drawable.img_figurine_xuanwu),
-            "kunpeng" to ImageBitmap.imageResource(resources, R.drawable.img_figurine_kunpeng)
-        )
+    var bitmaps by remember { mutableStateOf(DivineFigurineBitmapCache.peek().orEmpty()) }
+
+    LaunchedEffect(resources) {
+        if (bitmaps.isEmpty()) {
+            bitmaps = DivineFigurineBitmapCache.load(resources)
+        }
     }
+    return bitmaps
 }
 
-/**
- * Bespoke optical material re-grading ColorMatrix for each Divine Beast's Ascended Mutated Form (异化法相).
- * Transforms emerald jade / cinnabar / white porcelain into rare collector's edition colorways.
- */
-fun mutatedFigurineColorFilter(spiritId: String): ColorFilter {
-    val matrix = when (spiritId) {
-        // 玄渊魔翼应龙: Emerald jade -> Abyssal crimson-violet shadow flame dragon
-        "yinglong" -> ColorMatrix(
+private val defaultMutatedColorFilter: ColorFilter = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            1.28f, 0.18f, 0.12f, 0f, 12f,
+            0.08f, 0.72f, 0.20f, 0f, -4f,
+            0.22f, 0.28f, 1.25f, 0f, 14f,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
+)
+
+private val mutatedColorFilterCache: Map<String, ColorFilter> = mapOf(
+    // 玄渊魔翼应龙: Emerald jade -> Abyssal crimson-violet shadow flame dragon
+    "yinglong" to ColorFilter.colorMatrix(
+        ColorMatrix(
             floatArrayOf(
                 1.35f, 0.20f, 0.10f, 0f, 18f,
                 0.08f, 0.52f, 0.25f, 0f, -8f,
@@ -92,8 +147,10 @@ fun mutatedFigurineColorFilter(spiritId: String): ColorFilter {
                 0f, 0f, 0f, 1f, 0f
             )
         )
-        // 幽冥苍炎朱雀: Crimson flames -> Glacial sapphire-cyan spectral frost phoenix
-        "zhuque" -> ColorMatrix(
+    ),
+    // 幽冥苍炎朱雀: Crimson flames -> Glacial sapphire-cyan spectral frost phoenix
+    "zhuque" to ColorFilter.colorMatrix(
+        ColorMatrix(
             floatArrayOf(
                 0.36f, 0.18f, 0.45f, 0f, 0f,
                 0.68f, 0.92f, 0.30f, 0f, 14f,
@@ -101,8 +158,10 @@ fun mutatedFigurineColorFilter(spiritId: String): ColorFilter {
                 0f, 0f, 0f, 1f, 0f
             )
         )
-        // 紫电天煞白虎: White porcelain -> Royal violet-thunder & obsidian silver
-        "baihu" -> ColorMatrix(
+    ),
+    // 紫电天煞白虎: White porcelain -> Royal violet-thunder & obsidian silver
+    "baihu" to ColorFilter.colorMatrix(
+        ColorMatrix(
             floatArrayOf(
                 1.08f, 0.05f, 0.30f, 0f, 10f,
                 0.05f, 0.72f, 0.15f, 0f, -6f,
@@ -110,8 +169,10 @@ fun mutatedFigurineColorFilter(spiritId: String): ColorFilter {
                 0f, 0f, 0f, 1f, 0f
             )
         )
-        // 幽罗冥蛇玄武: Deep teal jade -> Blood-gold & mystic amethyst nether tortoise
-        "xuanwu" -> ColorMatrix(
+    ),
+    // 幽罗冥蛇玄武: Deep teal jade -> Blood-gold & mystic amethyst nether tortoise
+    "xuanwu" to ColorFilter.colorMatrix(
+        ColorMatrix(
             floatArrayOf(
                 1.42f, 0.28f, 0.12f, 0f, 14f,
                 0.10f, 0.68f, 0.22f, 0f, -4f,
@@ -119,8 +180,10 @@ fun mutatedFigurineColorFilter(spiritId: String): ColorFilter {
                 0f, 0f, 0f, 1f, 0f
             )
         )
-        // 金翅裂空大鹏: Azure roc -> Blazing 24K imperial solar-gold roc
-        "kunpeng" -> ColorMatrix(
+    ),
+    // 金翅裂空大鹏: Azure roc -> Blazing 24K imperial solar-gold roc
+    "kunpeng" to ColorFilter.colorMatrix(
+        ColorMatrix(
             floatArrayOf(
                 1.38f, 0.45f, 0.15f, 0f, 24f,
                 0.35f, 1.05f, 0.12f, 0f, 12f,
@@ -128,16 +191,15 @@ fun mutatedFigurineColorFilter(spiritId: String): ColorFilter {
                 0f, 0f, 0f, 1f, 0f
             )
         )
-        else -> ColorMatrix(
-            floatArrayOf(
-                1.28f, 0.18f, 0.12f, 0f, 12f,
-                0.08f, 0.72f, 0.20f, 0f, -4f,
-                0.22f, 0.28f, 1.25f, 0f, 14f,
-                0f, 0f, 0f, 1f, 0f
-            )
-        )
-    }
-    return ColorFilter.colorMatrix(matrix)
+    )
+)
+
+/**
+ * Cached optical material re-grading ColorMatrix for each Divine Beast's Ascended Mutated Form (异化法相).
+ * Zero allocations per frame.
+ */
+fun mutatedFigurineColorFilter(spiritId: String): ColorFilter {
+    return mutatedColorFilterCache[spiritId] ?: defaultMutatedColorFilter
 }
 
 /**

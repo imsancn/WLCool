@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,18 +18,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.CapturedPetEntity
-import com.example.data.model.SpiritElement
 import com.example.data.model.SpiritPet
 import com.example.ui.components.ElementBadge
 import com.example.ui.components.Formation3DCompassStage
-import com.example.ui.components.RarityBadge
 import com.example.ui.components.ShanHaiInkWeatherBackdrop
 import com.example.ui.components.ShanHaiSpiritPortrait
 import com.example.ui.components.TouchInkRipple
@@ -42,10 +41,12 @@ fun FormationScreen(
     viewModel: WanlingViewModel,
     modifier: Modifier = Modifier
 ) {
-    val formationPets by viewModel.formationPets.collectAsState()
-    val allCaptured by viewModel.capturedPets.collectAsState()
+    val formationPets by viewModel.formationPets.collectAsStateWithLifecycle()
+    val allCaptured by viewModel.capturedPets.collectAsStateWithLifecycle()
     val allSpirits = viewModel.allSpirits
-    val slotSelecting by viewModel.activeFormationSlotToAssign.collectAsState()
+    val slotSelecting by viewModel.activeFormationSlotToAssign.collectAsStateWithLifecycle()
+    val synergySummary by viewModel.formationSynergy.collectAsStateWithLifecycle()
+    val autopilotStats by viewModel.autopilotStats.collectAsStateWithLifecycle()
 
     // Map formation slot 1..5 to (CapturedPet, SpiritPet)
     val slotMap = remember(formationPets, allSpirits) {
@@ -64,43 +65,11 @@ fun FormationScreen(
         map
     }
 
-    // Calculate elements present
     val presentSpirits = slotMap.values.filterNotNull().map { it.second }
-    val distinctElements = presentSpirits.map { it.element }.distinct()
+    val activeSynergies = synergySummary.activeSynergies
+    val totalPower = synergySummary.totalCombatPower
 
-    // Synergies detection
-    val activeSynergies = remember(presentSpirits) {
-        val list = mutableListOf<Pair<String, String>>()
-        if (distinctElements.size >= 5) {
-            list.add("五行天道大圆满" to "队伍集齐五行五大真元，全体战力加成 +30%，免疫属性克制！")
-        }
-        val elementCounts = presentSpirits.groupBy { it.element }
-        if ((elementCounts[SpiritElement.WATER]?.size ?: 0) >= 1 && (elementCounts[SpiritElement.FIRE]?.size ?: 0) >= 1) {
-            list.add("水火既济 · 阴阳生化" to "水火并济，全阵法术暴击几率提升 25%！")
-        }
-        if ((elementCounts[SpiritElement.WOOD]?.size ?: 0) >= 2) {
-            list.add("乙木逢春 · 生生不息" to "苍木灵脉共鸣，每回合开场自动恢复 15% 气血！")
-        }
-        if ((elementCounts[SpiritElement.FIRE]?.size ?: 0) >= 2) {
-            list.add("离火焚天 · 八荒同烬" to "双烈焰阵眼共鸣，真火灼伤威能翻倍！")
-        }
-        if ((elementCounts[SpiritElement.THUNDER]?.size ?: 0) >= 1) {
-            list.add("九天雷威 · 震慑幽冥" to "雷霆贯顶，开局有 40% 概率令敌阵陷入麻痹！")
-        }
-        if (presentSpirits.any { it.id == "yinglong" } && presentSpirits.any { it.id == "zhuque" }) {
-            list.add("龙凤呈祥 · 至尊神威" to "应龙与朱雀同临大阵，敌全员被动减防 35%！")
-        }
-        list
-    }
-
-    // Total Combat Power
-    val totalPower = remember(presentSpirits, activeSynergies) {
-        val base = presentSpirits.sumOf { it.totalCombatPower }
-        val multiplier = 1f + (activeSynergies.size * 0.08f)
-        (base * multiplier).toInt()
-    }
-
-    val celestialState by viewModel.celestialState.collectAsState()
+    val celestialState by viewModel.celestialState.collectAsStateWithLifecycle()
     val touchRipples = remember { mutableStateListOf<TouchInkRipple>() }
 
     Box(
@@ -128,49 +97,89 @@ fun FormationScreen(
                 .padding(top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Formation Power Header
+            // Formation Power Header + AI Auto-Formation Lock Toggle
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant.copy(alpha = 0.90f)),
-                border = androidx.compose.foundation.BorderStroke(1.dp, GoldSecondary.copy(alpha = 0.55f))
+                border = BorderStroke(1.dp, GoldSecondary.copy(alpha = 0.55f))
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(text = "阵法罗盘 · 天罡五极阵", color = TextSecondary, fontSize = 12.sp)
-                        Text(
-                            text = "$totalPower",
-                            color = GoldLight,
-                            fontSize = 26.sp,
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "出战灵宠: ${presentSpirits.size} / 5 尊",
-                            color = JadeLight,
-                            fontSize = 11.sp
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = InkCard,
-                        border = androidx.compose.foundation.BorderStroke(1.2.dp, JadePrimary),
-                        modifier = Modifier.size(54.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(text = "阵法罗盘 · 天罡五极阵", color = TextSecondary, fontSize = 12.sp)
                             Text(
-                                text = "阵",
-                                fontSize = 24.sp,
+                                text = "$totalPower",
+                                color = GoldLight,
+                                fontSize = 26.sp,
                                 fontFamily = FontFamily.Serif,
-                                color = JadeLight,
                                 fontWeight = FontWeight.Bold
                             )
+                            Text(
+                                text = "出战灵宠: ${presentSpirits.size} / 5 尊（羁绊增益实装至太虚演武）",
+                                color = JadeLight,
+                                fontSize = 11.sp
+                            )
                         }
+                        Surface(
+                            shape = CircleShape,
+                            color = InkCard,
+                            border = BorderStroke(1.2.dp, JadePrimary),
+                            modifier = Modifier.size(54.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "阵",
+                                    fontSize = 24.sp,
+                                    fontFamily = FontFamily.Serif,
+                                    color = JadeLight,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (autopilotStats.autoFormationEnabled) {
+                                "AI 周期演化可自动重排阵位"
+                            } else {
+                                "手动阵法已锁定（AI 不会覆盖你的排兵）"
+                            },
+                            color = TextSecondary,
+                            fontSize = 10.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = autopilotStats.autoFormationEnabled,
+                            onClick = { viewModel.toggleAutoFormation() },
+                            label = {
+                                Text(
+                                    text = if (autopilotStats.autoFormationEnabled) "🤖 AI自动布阵" else "🔒 手动锁定",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = JadePrimary.copy(alpha = 0.25f),
+                                selectedLabelColor = JadeLight,
+                                containerColor = InkCard,
+                                labelColor = GoldLight
+                            ),
+                            modifier = Modifier.testTag("btn_toggle_auto_formation")
+                        )
                     }
                 }
             }
@@ -190,153 +199,147 @@ fun FormationScreen(
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.Bold
             )
-        if (activeSynergies.isEmpty()) {
-            Card(
-                shape = RoundedCornerShape(10.dp),
-                colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant)
-            ) {
-                Text(
-                    text = "尚未激活羁绊。多派遣不同五行属性或神兽灵宠上阵可触发强力天道加护！",
-                    color = TextTertiary,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(12.dp)
-                )
+            if (activeSynergies.isEmpty()) {
+                Card(
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant)
+                ) {
+                    Text(
+                        text = "尚未激活羁绊。多派遣不同五行属性或神兽灵宠上阵可触发强力天道加护！",
+                        color = TextTertiary,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    activeSynergies.forEach { (name, desc) ->
+                        Card(
+                            shape = RoundedCornerShape(10.dp),
+                            colors = CardDefaults.cardColors(containerColor = InkCard),
+                            border = BorderStroke(1.dp, JadePrimary.copy(alpha = 0.4f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(text = "✦", color = GoldLight, fontSize = 14.sp)
+                                Column {
+                                    Text(text = name, color = GoldLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(text = desc, color = TextSecondary, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                }
             }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                activeSynergies.forEach { (name, desc) ->
+
+            // 5 Formation Slots
+            Text(text = "【天罡五极大阵席位】", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val slotDefs = listOf(
+                    1 to "前锋破煞位 · 杀伐冲阵",
+                    2 to "中坚定岳位 · 坚磐镇御",
+                    3 to "灵枢引元位 · 灵海汇流",
+                    4 to "护法庇佑位 · 仙罡固元",
+                    5 to "神将天门位 · 诛仙绝杀"
+                )
+
+                slotDefs.forEach { (slotIndex, slotTitle) ->
+                    val pair = slotMap[slotIndex]
                     Card(
-                        shape = RoundedCornerShape(10.dp),
-                        colors = CardDefaults.cardColors(containerColor = InkCard),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, JadePrimary.copy(alpha = 0.4f))
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("formation_slot_$slotIndex")
+                            .clickable { viewModel.openFormationSlotSelector(slotIndex) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (pair != null) InkCard else InkSurfaceVariant
+                        ),
+                        border = BorderStroke(1.dp, if (pair != null) JadePrimary.copy(alpha = 0.4f) else InkBorder)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(10.dp),
+                                .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(text = "✦", color = GoldLight, fontSize = 14.sp)
-                            Column {
-                                Text(text = name, color = GoldLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text(text = desc, color = TextSecondary, fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 5 Formation Slots
-        Text(text = "【天罡五极大阵席位】", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val slotDefs = listOf(
-                1 to "前锋破煞位 · 杀伐冲阵",
-                2 to "中坚定岳位 · 坚磐镇御",
-                3 to "灵枢引元位 · 灵海汇流",
-                4 to "护法庇佑位 · 仙罡固元",
-                5 to "神将天门位 · 诛仙绝杀"
-            )
-
-            slotDefs.forEach { (slotIndex, slotTitle) ->
-                val pair = slotMap[slotIndex]
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("formation_slot_$slotIndex")
-                        .clickable { viewModel.openFormationSlotSelector(slotIndex) },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (pair != null) InkCard else InkSurfaceVariant
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        if (pair != null) JadePrimary.copy(alpha = 0.4f) else InkBorder
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Slot badge or Shan Hai Jing Portrait
-                        if (pair != null) {
-                            ShanHaiSpiritPortrait(
-                                spirit = pair.second,
-                                size = 48.dp,
-                                isMutated = pair.first.isMutatedVariant,
-                                showSealStamp = true
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(InkBlack)
-                                    .border(1.dp, GoldSecondary.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "$slotIndex",
-                                    color = TextTertiary,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        // Info
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = slotTitle, color = GoldLight, fontSize = 11.sp)
                             if (pair != null) {
-                                val (pet, spirit) = pair
-                                Text(
-                                    text = pet.customNickname,
-                                    color = TextPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
+                                ShanHaiSpiritPortrait(
+                                    spirit = pair.second,
+                                    size = 48.dp,
+                                    isMutated = pair.first.isMutatedVariant,
+                                    showSealStamp = true
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    ElementBadge(element = spirit.element, showLabel = false)
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(InkBlack)
+                                        .border(1.dp, GoldSecondary.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Text(
-                                        text = "Lv.${pet.level} · 潜能 ${pet.potentialIV}%",
-                                        color = TextSecondary,
-                                        fontSize = 10.sp
+                                        text = "$slotIndex",
+                                        color = TextTertiary,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = slotTitle, color = GoldLight, fontSize = 11.sp)
+                                if (pair != null) {
+                                    val (pet, spirit) = pair
+                                    Text(
+                                        text = pet.customNickname,
+                                        color = TextPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        ElementBadge(element = spirit.element, showLabel = false)
+                                        Text(
+                                            text = "Lv.${pet.level} · 潜能 ${pet.potentialIV}%",
+                                            color = TextSecondary,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                } else {
+                                    Text(text = "席位空置 · 点击派遣灵宠上阵", color = TextTertiary, fontSize = 12.sp)
+                                }
+                            }
+
+                            if (pair != null) {
+                                IconButton(
+                                    onClick = { viewModel.removePetFromFormation(pair.first.id) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "撤下灵宠",
+                                        tint = CinnabarLight,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             } else {
-                                Text(text = "席位空置 · 点击派遣灵宠上阵", color = TextTertiary, fontSize = 12.sp)
-                            }
-                        }
-
-                        // Remove or choose action
-                        if (pair != null) {
-                            IconButton(
-                                onClick = { viewModel.removePetFromFormation(pair.first.id) },
-                                modifier = Modifier.size(32.dp)
-                            ) {
                                 Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "撤下灵宠",
-                                    tint = CinnabarLight,
-                                    modifier = Modifier.size(16.dp)
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "派遣上阵",
+                                    tint = JadeLight,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "派遣上阵",
-                                tint = JadeLight,
-                                modifier = Modifier.size(20.dp)
-                            )
                         }
                     }
                 }
             }
-        }
         }
     }
 
@@ -373,7 +376,7 @@ fun FormationScreen(
                         modifier = Modifier.heightIn(max = 420.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(allCaptured) { pet ->
+                        items(allCaptured, key = { it.id }) { pet ->
                             val spirit = allSpirits.find { it.id == pet.spiritId }
                             if (spirit != null) {
                                 val isAlreadyInFormation = pet.formationSlot > 0

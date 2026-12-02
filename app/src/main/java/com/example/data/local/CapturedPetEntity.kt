@@ -16,7 +16,8 @@ data class CapturedPetEntity(
     val formationSlot: Int = 0,
     val notes: String = "",
     val expeditionFinishTimestamp: Long = 0L,
-    val activeExpeditionQuestId: String? = null
+    val activeExpeditionQuestId: String? = null,
+    val expeditionDurationSeconds: Long = 0L
 ) {
     val isMutatedVariant: Boolean
         get() = potentialIV >= 92 || notes.contains("异化") || notes.contains("变异")

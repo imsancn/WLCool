@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,15 +13,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.SpiritElement
 import com.example.data.model.SpiritRarity
+import com.example.domain.filterBestiarySpirits
 import com.example.ui.components.CelestialBanner
 import com.example.ui.components.ShanHaiInkWeatherBackdrop
 import com.example.ui.components.SpiritCard
@@ -39,27 +37,24 @@ fun BestiaryScreen(
     modifier: Modifier = Modifier
 ) {
     val allSpirits = viewModel.allSpirits
-    val capturedIds by viewModel.capturedSpiritIds.collectAsState()
-    val celestialState by viewModel.celestialState.collectAsState()
-    val spiritStones by viewModel.spiritStones.collectAsState()
+    val capturedIds by viewModel.capturedSpiritIds.collectAsStateWithLifecycle()
+    val celestialState by viewModel.celestialState.collectAsStateWithLifecycle()
+    val spiritStones by viewModel.spiritStones.collectAsStateWithLifecycle()
 
-    val searchQuery by viewModel.searchQuery.collectAsState()
-    val selectedElement by viewModel.selectedElementFilter.collectAsState()
-    val selectedRarity by viewModel.selectedRarityFilter.collectAsState()
-    val showOnlyCaptured by viewModel.showOnlyCaptured.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val selectedElement by viewModel.selectedElementFilter.collectAsStateWithLifecycle()
+    val selectedRarity by viewModel.selectedRarityFilter.collectAsStateWithLifecycle()
+    val showOnlyCaptured by viewModel.showOnlyCaptured.collectAsStateWithLifecycle()
 
     val filteredSpirits = remember(searchQuery, selectedElement, selectedRarity, showOnlyCaptured, capturedIds) {
-        allSpirits.filter { spirit ->
-            val matchesSearch = searchQuery.isBlank() ||
-                    spirit.name.contains(searchQuery, ignoreCase = true) ||
-                    spirit.pinyin.contains(searchQuery, ignoreCase = true) ||
-                    spirit.realm.contains(searchQuery, ignoreCase = true) ||
-                    spirit.title.contains(searchQuery, ignoreCase = true)
-            val matchesElement = selectedElement == null || spirit.element == selectedElement
-            val matchesRarity = selectedRarity == null || spirit.rarity == selectedRarity
-            val matchesCaptured = !showOnlyCaptured || capturedIds.contains(spirit.id)
-            matchesSearch && matchesElement && matchesRarity && matchesCaptured
-        }
+        filterBestiarySpirits(
+            allSpirits = allSpirits,
+            searchQuery = searchQuery,
+            selectedElement = selectedElement,
+            selectedRarity = selectedRarity,
+            showOnlyCaptured = showOnlyCaptured,
+            capturedIds = capturedIds
+        )
     }
 
     val touchRipples = remember { mutableStateListOf<TouchInkRipple>() }
@@ -152,7 +147,7 @@ fun BestiaryScreen(
                             labelColor = TextSecondary
                         )
                     )
-                    SpiritElement.values().forEach { element ->
+                    SpiritElement.entries.forEach { element ->
                         FilterChip(
                             selected = selectedElement == element,
                             onClick = { viewModel.setElementFilter(element) },
@@ -196,7 +191,7 @@ fun BestiaryScreen(
                         )
                     )
 
-                    SpiritRarity.values().forEach { rarity ->
+                    SpiritRarity.entries.forEach { rarity ->
                         FilterChip(
                             selected = selectedRarity == rarity,
                             onClick = { viewModel.setRarityFilter(rarity) },

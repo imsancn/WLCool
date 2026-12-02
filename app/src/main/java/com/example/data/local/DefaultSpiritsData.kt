@@ -828,6 +828,32 @@ object DefaultSpiritsData {
             bonusAtkPct = 0.15f,
             manaRegenBonus = 2.8f,
             forgeCostStones = 150
+        ),
+        AncientRelic(
+            id = "relic_pangu",
+            name = "盘古开天斧",
+            subtitle = "混沌至宝 · 破盾镇岳",
+            sealGlyph = "斧",
+            element = SpiritElement.METAL,
+            rarity = SpiritRarity.DIVINE,
+            effectType = RelicEffectType.SEAL_CRUSH,
+            affixTitle = "词条【开天裂盾】",
+            affixDesc = "神通命中带护盾目标时额外削减护盾并造成重击破甲，法攻 +20%",
+            bonusAtkPct = 0.20f,
+            forgeCostStones = 210
+        ),
+        AncientRelic(
+            id = "relic_kunlun_mirror",
+            name = "昆仑太虚镜",
+            subtitle = "时空圣鉴 · 乾坤反震",
+            sealGlyph = "镜",
+            element = SpiritElement.WATER,
+            rarity = SpiritRarity.DIVINE,
+            effectType = RelicEffectType.MIRROR_REFLECT,
+            affixTitle = "词条【镜花反震】",
+            affixDesc = "承受敌方弹道冲击时反震 18% 灵力伤害回击施法者，气血 +16%",
+            bonusHpPct = 0.16f,
+            forgeCostStones = 190
         )
     )
 

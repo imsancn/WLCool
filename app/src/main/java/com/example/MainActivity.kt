@@ -1,10 +1,8 @@
 package com.example
 
-import android.content.Context
-import android.content.Intent
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,6 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -31,69 +31,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.components.AutopilotPulseBar
 import com.example.ui.components.SpiritDetailBottomSheet
 import com.example.ui.screens.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.WanlingViewModel
-import com.google.firebase.FirebaseApp
-import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
-import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
-
-private const val TAG = "AppCheckInit"
-private const val DEBUG_TOKEN_EXTRA = "FIREBASE_APPCHECK_DEBUG_TOKEN"
-private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store."
-private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
-private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
-
-fun configureAppCheck(context: Context, intent: Intent?) {
-    try {
-        if (FirebaseApp.getApps(context).isEmpty()) {
-            FirebaseApp.initializeApp(context)
-        }
-
-        if (BuildConfig.DEBUG) {
-            val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
-
-            if (!debugToken.isNullOrEmpty()) {
-                val persistenceKey = FirebaseApp.getInstance().persistenceKey
-                val prefs = context.getSharedPreferences(
-                    "$DEBUG_STORE_PREFIX$persistenceKey",
-                    Context.MODE_PRIVATE
-                )
-                prefs.edit()
-                    .putString(DEBUG_SECRET_KEY, debugToken)
-                    .commit()
-                Log.d(TAG, "App Check debug secret configured successfully.")
-            } else {
-                Log.w(TAG, "No debug token found in Intent extra.")
-            }
-
-            FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                DebugAppCheckProviderFactory.getInstance()
-            )
-            Log.d(TAG, "DebugAppCheckProviderFactory installed.")
-        } else {
-            val resId = context.resources.getIdentifier(RECAPTCHA_SITE_KEY_RES, "string", context.packageName)
-            if (resId != 0) {
-                val siteKey = context.getString(resId)
-                if (siteKey.isNotBlank()) {
-                    FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                        RecaptchaAppCheckProviderFactory.getInstance(siteKey)
-                    )
-                    Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
-                } else {
-                    Log.e(TAG, "recaptcha_site_key resource string is blank.")
-                }
-            } else {
-                Log.e(TAG, "recaptcha_site_key string resource not found in package.")
-            }
-        }
-    } catch (e: Exception) {
-        Log.e(TAG, "Failed to initialize Firebase App Check", e)
-    }
-}
 
 class MainActivity : ComponentActivity() {
 
@@ -103,16 +49,34 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
 
         setContent {
             WanlingPuTheme {
-                val currentTab by viewModel.currentTab.collectAsState()
-                val selectedSpirit by viewModel.selectedSpiritDetail.collectAsState()
-                val celestialState by viewModel.celestialState.collectAsState()
-                val spiritStones by viewModel.spiritStones.collectAsState()
-                val autopilotStats by viewModel.autopilotStats.collectAsState()
-                val snackMessage by viewModel.snackMessage.collectAsState()
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        when (event) {
+                            Lifecycle.Event.ON_START -> viewModel.setAppForeground(true)
+                            Lifecycle.Event.ON_STOP -> viewModel.setAppForeground(false)
+                            else -> Unit
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                    }
+                }
+
+                val currentTab by viewModel.currentTab.collectAsStateWithLifecycle()
+                val selectedSpirit by viewModel.selectedSpiritDetail.collectAsStateWithLifecycle()
+                val celestialState by viewModel.celestialState.collectAsStateWithLifecycle()
+                val spiritStones by viewModel.spiritStones.collectAsStateWithLifecycle()
+                val autopilotStats by viewModel.autopilotStats.collectAsStateWithLifecycle()
+                val snackMessage by viewModel.snackMessage.collectAsStateWithLifecycle()
                 val snackbarHostState = remember { SnackbarHostState() }
 
                 var showAboutDialog by remember { mutableStateOf(false) }
@@ -220,7 +184,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 val items = listOf(
                                     NavigationItem(0, "演武", Icons.Filled.SportsKabaddi, Icons.Outlined.SportsKabaddi, "nav_arena"),
-                                    NavigationItem(1, "图鉴", Icons.Filled.MenuBook, Icons.Outlined.MenuBook, "nav_bestiary"),
+                                    NavigationItem(1, "图鉴", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, "nav_bestiary"),
                                     NavigationItem(2, "育灵", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_breeding"),
                                     NavigationItem(3, "阵法", Icons.Filled.Shield, Icons.Outlined.Shield, "nav_formation"),
                                     NavigationItem(4, "远游", Icons.Filled.Explore, Icons.Outlined.Explore, "nav_expedition"),
@@ -298,8 +262,8 @@ class MainActivity : ComponentActivity() {
                     }
 
                     selectedSpirit?.let { spirit ->
-                        val capturedIds by viewModel.capturedSpiritIds.collectAsState()
-                        val captureRitualState by viewModel.captureRitualState.collectAsState()
+                        val capturedIds by viewModel.capturedSpiritIds.collectAsStateWithLifecycle()
+                        val captureRitualState by viewModel.captureRitualState.collectAsStateWithLifecycle()
                         SpiritDetailBottomSheet(
                             spirit = spirit,
                             isCaptured = capturedIds.contains(spirit.id),

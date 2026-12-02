@@ -36,8 +36,6 @@ import com.example.ui.theme.InkCard
 import com.example.ui.theme.InkCardElevated
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -131,191 +129,6 @@ fun blendColor(a: Color, b: Color, t: Float): Color {
 }
 
 /**
- * Draws a Chinese Collectible Figurine-grade 3D Impasto Sculpted Sphere / Ellipsoid
- * with 3-point lighting: warm golden key light, elemental translucent jade/gold rim light,
- * lacquer glaze specular dot, and deep ambient-occlusion ink core shadow.
- */
-fun DrawScope.drawImpastoSphere3D(
-    center: Offset,
-    radiusX: Float,
-    radiusY: Float,
-    baseColor: Color,
-    rimColor: Color,
-    specularStrength: Float = 0.85f,
-    metallicGoldTrim: Boolean = false,
-    alpha: Float = 1f
-) {
-    if (radiusX <= 0.5f || radiusY <= 0.5f || alpha <= 0.01f) return
-    val maxR = max(radiusX, radiusY)
-
-    // Key light comes from upper-left-front; rim light kisses lower-right contour
-    val highlightCenter = Offset(center.x - radiusX * 0.34f, center.y - radiusY * 0.36f)
-    val brightTone = blendColor(baseColor, Color.White, 0.36f).copy(alpha = alpha)
-    val midTone = baseColor.copy(alpha = alpha)
-    val shadowTone = blendColor(baseColor, InkBlack, 0.68f).copy(alpha = alpha)
-    val rimGlow = blendColor(rimColor, GoldLight, 0.35f).copy(alpha = alpha * 0.82f)
-
-    // 1. Soft sculpted impasto body gradient
-    drawOval(
-        brush = Brush.radialGradient(
-            colorStops = arrayOf(
-                0.0f to brightTone,
-                0.42f to midTone,
-                0.80f to shadowTone,
-                1.0f to rimGlow
-            ),
-            center = highlightCenter,
-            radius = maxR * 1.48f
-        ),
-        topLeft = Offset(center.x - radiusX, center.y - radiusY),
-        size = Size(radiusX * 2f, radiusY * 2f)
-    )
-
-    // 2. Sculpted glaze rim highlight arc on back/bottom edge
-    drawOval(
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.28f * specularStrength * alpha),
-                Color.Transparent,
-                rimColor.copy(alpha = 0.52f * alpha)
-            ),
-            start = Offset(center.x - radiusX, center.y - radiusY),
-            end = Offset(center.x + radiusX, center.y + radiusY)
-        ),
-        topLeft = Offset(center.x - radiusX, center.y - radiusY),
-        size = Size(radiusX * 2f, radiusY * 2f),
-        style = Stroke(width = (maxR * 0.09f).coerceIn(0.9f, 2.4f))
-    )
-
-    // 3. Crisp collectible resin / porcelain lacquer specular glint
-    if (specularStrength > 0.15f && maxR > 3.5f) {
-        val specW = radiusX * 0.42f
-        val specH = radiusY * 0.28f
-        val specPos = Offset(center.x - radiusX * 0.34f, center.y - radiusY * 0.36f)
-        drawOval(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.72f * specularStrength * alpha),
-                    GoldLight.copy(alpha = 0.20f * specularStrength * alpha),
-                    Color.Transparent
-                ),
-                center = specPos,
-                radius = max(specW, specH)
-            ),
-            topLeft = Offset(specPos.x - specW, specPos.y - specH),
-            size = Size(specW * 2f, specH * 2f)
-        )
-    }
-
-    // 4. Optional gilded filigree outline for armor/ornaments
-    if (metallicGoldTrim) {
-        drawOval(
-            color = GoldLight.copy(alpha = 0.72f * alpha),
-            topLeft = Offset(center.x - radiusX, center.y - radiusY),
-            size = Size(radiusX * 2f, radiusY * 2f),
-            style = Stroke(width = (maxR * 0.08f).coerceIn(0.8f, 2.0f))
-        )
-    }
-}
-
-/**
- * Draws a sculpted 3D tapered tube/horn/tail/wing strut connecting two projected 3D endpoints
- * with thick ink-core base, impasto pigment body, and specular ridge highlight.
- */
-fun DrawScope.drawSculptedLimb3D(
-    start: Offset,
-    end: Offset,
-    thickness: Float,
-    baseColor: Color,
-    highlightColor: Color,
-    alpha: Float = 1f
-) {
-    if (thickness <= 0.4f || alpha <= 0.01f) return
-    val shadowColor = blendColor(baseColor, InkBlack, 0.72f).copy(alpha = alpha)
-
-    // Shadow under-pass
-    drawLine(
-        color = shadowColor,
-        start = start + Offset(0f, thickness * 0.18f),
-        end = end + Offset(0f, thickness * 0.18f),
-        strokeWidth = thickness * 1.18f,
-        cap = StrokeCap.Round
-    )
-    // Main sculptural pigment pass
-    drawLine(
-        brush = Brush.linearGradient(
-            colors = listOf(
-                baseColor.copy(alpha = alpha),
-                blendColor(baseColor, highlightColor, 0.55f).copy(alpha = alpha)
-            ),
-            start = start,
-            end = end
-        ),
-        start = start,
-        end = end,
-        strokeWidth = thickness,
-        cap = StrokeCap.Round
-    )
-    // Crisp top impasto specular ridge
-    drawLine(
-        color = Color.White.copy(alpha = 0.52f * alpha),
-        start = start - Offset(thickness * 0.14f, thickness * 0.16f),
-        end = end - Offset(thickness * 0.10f, thickness * 0.12f),
-        strokeWidth = (thickness * 0.28f).coerceAtLeast(0.8f),
-        cap = StrokeCap.Round
-    )
-}
-
-/**
- * Draws a sculpted 3D polygon facet (e.g., dragon wing membrane, phoenix feather fan, silk ribbon)
- * shaded with directional impasto gradient and golden edge filigree.
- */
-fun DrawScope.drawSculptedFacet3D(
-    points: List<Offset>,
-    fillColor: Color,
-    accentColor: Color,
-    strokeGold: Boolean = true,
-    alpha: Float = 0.92f
-) {
-    if (points.size < 3 || alpha <= 0.01f) return
-    var minX = Float.MAX_VALUE
-    var maxX = Float.MIN_VALUE
-    var minY = Float.MAX_VALUE
-    var maxY = Float.MIN_VALUE
-    val path = Path().apply {
-        points.forEachIndexed { idx, pt ->
-            minX = min(minX, pt.x)
-            maxX = max(maxX, pt.x)
-            minY = min(minY, pt.y)
-            maxY = max(maxY, pt.y)
-            if (idx == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
-        }
-        close()
-    }
-
-    drawPath(
-        path = path,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                blendColor(fillColor, Color.White, 0.24f).copy(alpha = alpha),
-                fillColor.copy(alpha = alpha),
-                blendColor(fillColor, accentColor, 0.35f).copy(alpha = alpha * 0.92f),
-                blendColor(fillColor, InkBlack, 0.55f).copy(alpha = alpha)
-            ),
-            start = Offset(minX, minY),
-            end = Offset(maxX, maxY)
-        )
-    )
-    if (strokeGold) {
-        drawPath(
-            path = path,
-            color = blendColor(accentColor, GoldLight, 0.55f).copy(alpha = 0.78f * alpha),
-            style = Stroke(width = 1.4f, join = StrokeJoin.Round)
-        )
-    }
-}
-
-/**
  * Draws a 3D Carved Rosewood & Jade Collectible Figurine Pedestal (紫檀描金玉雕手办底座)
  * beneath the spirit model, reacting smoothly to camera yaw/pitch/zoom.
  */
@@ -365,7 +178,6 @@ fun DrawScope.drawCarvedFigurinePedestal3D(
     for (i in 0 until segments) {
         val next = (i + 1) % segments
         val avgZ = (topPts[i].zCam + topPts[next].zCam) * 0.5f
-        // Draw only front-facing side quads (zCam <= centerTop.zCam + 0.08f)
         if (avgZ <= centerTop.zCam + 0.12f) {
             val quad = Path().apply {
                 moveTo(topPts[i].screenPos.x, topPts[i].screenPos.y)
@@ -381,7 +193,6 @@ fun DrawScope.drawCarvedFigurinePedestal3D(
                 (lightFactor * 0.5f + 0.5f)
             )
             drawPath(quad, color = wallShade)
-            // Subtle gilded carving notch on every 3rd facet
             if (i % 3 == 0) {
                 drawLine(
                     color = GoldSecondary.copy(alpha = 0.45f),
@@ -431,7 +242,6 @@ fun DrawScope.drawCarvedFigurinePedestal3D(
             radius = (radius * unitPixels * centerTop.scale).coerceAtLeast(10f)
         )
     )
-    // Carved gilded rim on pedestal top
     drawPath(
         path = topPath,
         color = GoldLight.copy(alpha = 0.86f),
@@ -475,9 +285,10 @@ fun DrawScope.drawCarvedFigurinePedestal3D(
 }
 
 /**
- * Draws a tilted 3D luminous rune ring split by Z-depth (`drawBackHalf = true` draws segments behind
- * the figurine `zCam > pivotZ`, and `drawBackHalf = false` draws segments in front `zCam <= pivotZ`),
- * producing authentic 3D depth occlusion wrapping around the spirit model!
+ * Draws a tilted 3D luminous rune ring.
+ * - When [occlude] is true, splits by Z-depth (`drawBackHalf = true` draws segments behind `pivotZ`,
+ *   `drawBackHalf = false` draws segments in front) for genuine 3D occlusion around figurines.
+ * - When [occlude] is false, renders the full continuous 3D floor ring cleanly in a single pass.
  */
 fun DrawScope.draw3DOccludedRing(
     centerWorld: Vec3,
@@ -490,9 +301,10 @@ fun DrawScope.draw3DOccludedRing(
     unitPixels: Float,
     color: Color,
     strokeWidth: Float,
-    drawBackHalf: Boolean,
+    drawBackHalf: Boolean = false,
     dashed: Boolean = true,
-    pivotZCam: Float? = null
+    pivotZCam: Float? = null,
+    occlude: Boolean = true
 ) {
     val pivotZ = pivotZCam ?: projectPoint3D(centerWorld, camera, viewportCenter, unitPixels).zCam
     val steps = 40
@@ -503,12 +315,10 @@ fun DrawScope.draw3DOccludedRing(
 
     val pts = Array(steps + 1) { i ->
         val a = (i.toFloat() / steps) * (2f * PI.toFloat()) + spinRad
-        // Local circle in XZ plane
         val lx = cos(a) * radius
         val ly = 0f
         val lz = sin(a) * radius
 
-        // Apply tiltX then tiltZ
         val y1 = ly * cxTilt - lz * sxTilt
         val z1 = ly * sxTilt + lz * cxTilt
         val x2 = lx * czTilt - y1 * szTilt
@@ -522,8 +332,23 @@ fun DrawScope.draw3DOccludedRing(
     }
 
     val effect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(12f, 6f), spinRad * 26f) else null
-    val depthAlpha = if (drawBackHalf) 0.58f else 0.96f
 
+    if (!occlude) {
+        val fullPath = Path().apply {
+            pts.forEachIndexed { idx, pt ->
+                if (idx == 0) moveTo(pt.screenPos.x, pt.screenPos.y) else lineTo(pt.screenPos.x, pt.screenPos.y)
+            }
+            close()
+        }
+        drawPath(
+            path = fullPath,
+            color = color,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round, pathEffect = effect)
+        )
+        return
+    }
+
+    val depthAlpha = if (drawBackHalf) 0.58f else 0.96f
     var segPath: Path? = null
     for (i in 0..steps) {
         val pt = pts[i]
@@ -557,8 +382,7 @@ fun DrawScope.draw3DOccludedRing(
 
 /**
  * Interactive 3D Tilt-Parallax & Specular Foil Card Wrapper for Bestiary & MyCollection Cards.
- * Non-consumingly observes pointer position to smoothly tilt the card in 3D space via `graphicsLayer`
- * (`rotationX`, `rotationY`, `cameraDistance`) and sweeps an angle-reactive golden foil glare across it!
+ * Only animates tilt while pressed (eliminating idle 60fps spring retargeting across LazyColumn items).
  */
 @Composable
 fun Card3DTiltParallaxContainer(
@@ -575,12 +399,12 @@ fun Card3DTiltParallaxContainer(
     var isPressed by remember { mutableStateOf(false) }
 
     val animTiltX by animateFloatAsState(
-        targetValue = if (isPressed) targetTiltX else sin(ambientPhase) * 1.1f,
+        targetValue = if (isPressed) targetTiltX else 0f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "card_tilt_x"
     )
     val animTiltY by animateFloatAsState(
-        targetValue = if (isPressed) targetTiltY else cos(ambientPhase) * 1.6f,
+        targetValue = if (isPressed) targetTiltY else 0f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
         label = "card_tilt_y"
     )
@@ -629,11 +453,10 @@ fun Card3DTiltParallaxContainer(
             }
             .drawWithContent {
                 drawContent()
-                // Angle-reactive 3D Collectible Foil Specular Glare Overlay
-                val sheenAlpha = if (isPressed) 0.24f else 0.08f
+                val sheenAlpha = if (isPressed) 0.24f else 0.06f
                 val glareCenter = Offset(
-                    x = size.width * (if (isPressed) pointerNormX else (0.5f + 0.30f * cos(ambientPhase))),
-                    y = size.height * (if (isPressed) pointerNormY else (0.45f + 0.22f * sin(ambientPhase)))
+                    x = size.width * (if (isPressed) pointerNormX else (0.5f + 0.28f * cos(ambientPhase))),
+                    y = size.height * (if (isPressed) pointerNormY else (0.45f + 0.18f * sin(ambientPhase)))
                 )
                 drawRect(
                     brush = Brush.radialGradient(

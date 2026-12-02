@@ -6,4 +6,5 @@
     <string name="tab_expedition">山海远游</string>
     <string name="tab_formation">阵法羁绊</string>
     <string name="tab_collection">灵兽录</string>
+    <string name="recaptcha_site_key" translatable="false"></string>
 </resources>

@@ -149,7 +149,7 @@ fun Formation3DCompassStage(
                     )
                 )
 
-                // 2. Giant Tilted 3D Bagua Floor Disc & Rotating Outer Rune Rings
+                // 2. Giant Tilted 3D Bagua Floor Disc & Rotating Outer/Inner Rune Rings (occlude = false renders full rings!)
                 draw3DOccludedRing(
                     centerWorld = Vec3(0f, 0.32f, 0f),
                     radius = 1.62f,
@@ -159,26 +159,10 @@ fun Formation3DCompassStage(
                     camera = stageCamera,
                     viewportCenter = center,
                     unitPixels = unitPx,
-                    color = GoldLight.copy(alpha = 0.58f),
+                    color = GoldLight.copy(alpha = 0.62f),
                     strokeWidth = 2.0f,
-                    drawBackHalf = true,
                     dashed = true,
-                    pivotZCam = -100f // draw full ring on floor
-                )
-                draw3DOccludedRing(
-                    centerWorld = Vec3(0f, 0.32f, 0f),
-                    radius = 1.62f,
-                    tiltXRad = 0f,
-                    tiltZRad = 0f,
-                    spinRad = animPhase * 0.35f,
-                    camera = stageCamera,
-                    viewportCenter = center,
-                    unitPixels = unitPx,
-                    color = GoldLight.copy(alpha = 0.58f),
-                    strokeWidth = 2.0f,
-                    drawBackHalf = false,
-                    dashed = true,
-                    pivotZCam = -100f
+                    occlude = false
                 )
                 draw3DOccludedRing(
                     centerWorld = Vec3(0f, 0.32f, 0f),
@@ -189,11 +173,10 @@ fun Formation3DCompassStage(
                     camera = stageCamera,
                     viewportCenter = center,
                     unitPixels = unitPx,
-                    color = JadeLight.copy(alpha = 0.45f),
-                    strokeWidth = 1.5f,
-                    drawBackHalf = false,
+                    color = JadeLight.copy(alpha = 0.55f),
+                    strokeWidth = 1.6f,
                     dashed = false,
-                    pivotZCam = -100f
+                    occlude = false
                 )
 
                 // 3. Compute the 5 Pentagram Lotus Plinth World Positions

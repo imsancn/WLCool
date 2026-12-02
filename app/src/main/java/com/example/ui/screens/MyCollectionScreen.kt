@@ -2,9 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,16 +14,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.CapturedPetEntity
+import com.example.data.repository.resolveCollectionRank
 import com.example.ui.components.Card3DTiltParallaxContainer
 import com.example.ui.components.ElementBadge
-import com.example.ui.components.RarityBadge
 import com.example.ui.components.ShanHaiInkWeatherBackdrop
 import com.example.ui.components.ShanHaiSpiritPortrait
 import com.example.ui.components.TouchInkRipple
@@ -43,13 +40,13 @@ fun MyCollectionScreen(
     viewModel: WanlingViewModel,
     modifier: Modifier = Modifier
 ) {
-    val capturedPets by viewModel.capturedPets.collectAsState()
+    val capturedPets by viewModel.capturedPets.collectAsStateWithLifecycle()
     val allSpirits = viewModel.allSpirits
     val totalCount = allSpirits.size
-    val capturedSpiritIds by viewModel.capturedSpiritIds.collectAsState()
+    val capturedSpiritIds by viewModel.capturedSpiritIds.collectAsStateWithLifecycle()
     val distinctCapturedCount = capturedSpiritIds.size
 
-    var selectedSubTab by remember { mutableStateOf(0) } // 0: 全部, 1: 收藏精选, 2: 阵法出战
+    var selectedSubTab by remember { mutableIntStateOf(0) } // 0: 全部, 1: 收藏精选, 2: 阵法出战
     var petToRename by remember { mutableStateOf<CapturedPetEntity?>(null) }
     var renameInput by remember { mutableStateOf("") }
     var petToRelease by remember { mutableStateOf<CapturedPetEntity?>(null) }
@@ -62,16 +59,11 @@ fun MyCollectionScreen(
         }
     }
 
-    val rankTitle = remember(distinctCapturedCount) {
-        when {
-            distinctCapturedCount >= 15 -> "统御太虚 · 天道神御"
-            distinctCapturedCount >= 9 -> "洞幽察微 · 万灵宗师"
-            distinctCapturedCount >= 4 -> "寻山问道 · 驭灵修士"
-            else -> "初入仙途 · 识兽童子"
-        }
+    val rankInfo = remember(distinctCapturedCount) {
+        resolveCollectionRank(distinctCapturedCount)
     }
 
-    val celestialState by viewModel.celestialState.collectAsState()
+    val celestialState by viewModel.celestialState.collectAsStateWithLifecycle()
     val weather = resolveWeatherFromCelestial(celestialState)
     val touchRipples = remember { mutableStateListOf<TouchInkRipple>() }
 
@@ -143,7 +135,7 @@ fun MyCollectionScreen(
                                 Column {
                                     Text(text = "万灵谱 · 御灵仙位", color = TextSecondary, fontSize = 11.sp)
                                     Text(
-                                        text = rankTitle,
+                                        text = rankInfo.title,
                                         color = GoldLight,
                                         fontSize = 18.sp,
                                         fontFamily = FontFamily.Serif,
@@ -170,7 +162,7 @@ fun MyCollectionScreen(
                             }
 
                         // Progress
-                        val progress = distinctCapturedCount.toFloat() / totalCount
+                        val progress = if (totalCount > 0) distinctCapturedCount.toFloat() / totalCount else 0f
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -200,7 +192,7 @@ fun MyCollectionScreen(
                         }
 
                         Text(
-                            text = "✦ 仙位特权: 仙宠全天道捕获率提升 +15%，秘境远游奖励翻倍！",
+                            text = "✦ 仙位特权: ${rankInfo.privilegeSummary}",
                             color = TextSecondary,
                             fontSize = 10.sp
                         )

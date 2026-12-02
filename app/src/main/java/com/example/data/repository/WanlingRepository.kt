@@ -19,12 +19,40 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URI
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
 private const val TAG = "UniversalAiStrategy"
+
+/**
+ * Validates user-supplied OpenAI-compatible API endpoint URLs.
+ * Allows HTTPS everywhere and HTTP only for local development hosts (localhost / 127.0.0.1 / 10.0.2.2).
+ */
+fun validateCustomEndpointUrl(rawUrl: String): String? {
+    val trimmed = rawUrl.trim()
+    if (trimmed.isEmpty()) return "API Endpoint 不能为空"
+    val uri = try {
+        URI(trimmed)
+    } catch (_: Exception) {
+        return "API Endpoint 格式无效"
+    }
+    val scheme = uri.scheme?.lowercase(Locale.US)
+    val host = uri.host?.lowercase(Locale.US)
+    if (host.isNullOrBlank()) return "API Endpoint 缺少有效主机名"
+    return when (scheme) {
+        "https" -> null
+        "http" -> if (host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2") {
+            null
+        } else {
+            "仅允许使用 HTTPS 协议（本地调试可使用 http://localhost 或 127.0.0.1）"
+        }
+        else -> "仅支持 https:// 协议的接口地址"
+    }
+}
 
 enum class LlmProviderType(
     val displayName: String,
@@ -93,12 +121,51 @@ data class PeriodicEvolutionResult(
     val rawStructuredJson: String
 )
 
+data class CollectionRankInfo(
+    val title: String,
+    val catchRateBonus: Float,
+    val expeditionRewardMultiplier: Float,
+    val privilegeSummary: String
+)
+
+/**
+ * Single source of truth for Master Collection Rank tiers and real gameplay bonuses.
+ */
+fun resolveCollectionRank(distinctCapturedCount: Int): CollectionRankInfo {
+    return when {
+        distinctCapturedCount >= 15 -> CollectionRankInfo(
+            title = "统御太虚 · 天道神御",
+            catchRateBonus = 0.15f,
+            expeditionRewardMultiplier = 1.60f,
+            privilegeSummary = "仙位特权已激活：捕获率 +15%，秘境远游灵石收益 +60%"
+        )
+        distinctCapturedCount >= 9 -> CollectionRankInfo(
+            title = "洞幽察微 · 万灵宗师",
+            catchRateBonus = 0.10f,
+            expeditionRewardMultiplier = 1.35f,
+            privilegeSummary = "仙位特权已激活：捕获率 +10%，秘境远游灵石收益 +35%"
+        )
+        distinctCapturedCount >= 4 -> CollectionRankInfo(
+            title = "寻山问道 · 驭灵修士",
+            catchRateBonus = 0.05f,
+            expeditionRewardMultiplier = 1.15f,
+            privilegeSummary = "仙位特权已激活：捕获率 +5%，秘境远游灵石收益 +15%"
+        )
+        else -> CollectionRankInfo(
+            title = "初入仙途 · 识兽童子",
+            catchRateBonus = 0.00f,
+            expeditionRewardMultiplier = 1.00f,
+            privilegeSummary = "收录满 4 种灵兽晋升「驭灵修士」，解锁捕获率与远游收益加成"
+        )
+    }
+}
+
 /**
  * Universal Pluggable AI Strategy Evolution Interface.
  * Can be backed by:
  * 1. [LocalEvolutionaryAiRepository] (Built-in deterministic + heuristic sample engine)
- * 2. [FirebaseGeminiAiRepository] (Gemini `gemini-3.8-flash` via Firebase AI Logic with `Schema.obj`)
- * 3. [OpenAiCompatibleAiRepository] (Any `/v1/chat/completions` compatible LLM API)
+ * 2. [SwitchableUniversalAiRepository] (Gemini `gemini-3.8-flash` via Firebase AI Logic with `Schema.obj`)
+ * 3. Any `/v1/chat/completions` compatible LLM API
  */
 interface AiStrategyRepository {
     val requiresFirebaseNotice: String
@@ -276,6 +343,17 @@ class SwitchableUniversalAiRepository : AiStrategyRepository {
         currentDoctrines: Map<String, AgentDoctrineEntity>,
         config: UniversalProviderConfig
     ): PeriodicEvolutionResult {
+        val urlError = validateCustomEndpointUrl(config.customEndpointUrl)
+        if (urlError != null) {
+            val fallback = localEngine.runPeriodicFormationAndSkillEvolution(
+                cycleNumber, recentMatches, capturedSpirits, currentDoctrines, config
+            )
+            return fallback.copy(
+                providerName = "通用接口校验回退 -> 内置演化引擎",
+                isFallbackSample = true,
+                statusNotice = "【通用接口配置错误】$urlError，已自动由内置演化引擎接管。"
+            )
+        }
         val prompt = buildEvolutionPrompt(recentMatches, capturedSpirits, currentDoctrines)
         try {
             val jsonText = withTimeout(60_000L) {
@@ -364,7 +442,7 @@ class SwitchableUniversalAiRepository : AiStrategyRepository {
         """.trimIndent()
     }
 
-    private fun parseStructuredEvolutionJson(
+    internal fun parseStructuredEvolutionJson(
         cycleNumber: Int,
         providerName: String,
         isFallbackSample: Boolean,
@@ -729,10 +807,10 @@ class LocalEvolutionaryAiRepository : AiStrategyRepository {
         return """
             // [$title] Auto-Evolved Agent v$gen.0
             function decideTick(me, foe, hazards) {
-              if (hazards.closestDist < $evadeRadius) return evadeOrthogonal(${String.format("%.2f", dodge)});
+              if (hazards.closestDist < $evadeRadius) return evadeOrthogonal(${String.format(Locale.US, "%.2f", dodge)});
               if (me.hpPct < $shieldHp% && me.canShield) return castAegisBarrier();
-              if (me.mana >= ${100 - (burst * 45).roundToInt()}) return fireLeadShot(foe, ${String.format("%.2f", burst)});
-              return orbitTarget(foe, range=$targetDist, flank=${String.format("%.2f", flank)}, kite=${String.format("%.2f", kite)});
+              if (me.mana >= ${100 - (burst * 45).roundToInt()}) return fireLeadShot(foe, ${String.format(Locale.US, "%.2f", burst)});
+              return orbitTarget(foe, range=$targetDist, flank=${String.format(Locale.US, "%.2f", flank)}, kite=${String.format(Locale.US, "%.2f", kite)});
             }
         """.trimIndent()
     }
@@ -754,12 +832,17 @@ class WanlingRepository(
     val allDoctrines: Flow<List<AgentDoctrineEntity>> = dao.getAllDoctrines()
     val autonomousLogs: Flow<List<AutonomousLogEntity>> = dao.getRecentAutonomousLogs()
 
+    suspend fun getCapturedPetCount(): Int = dao.getCapturedPetCount()
+
     suspend fun ensureDoctrinesInitialized() {
         val initialList = allSpirits.map { aiRepository.createInitialDoctrineForSpirit(it) }
         dao.insertDoctrinesIfAbsent(initialList)
     }
 
-    suspend fun getOrCreateDoctrine(spirit: SpiritPet): AgentDoctrineEntity {
+    suspend fun getOrCreateDoctrine(spirit: SpiritPet, persist: Boolean = true): AgentDoctrineEntity {
+        if (!persist) {
+            return aiRepository.createInitialDoctrineForSpirit(spirit)
+        }
         val existing = dao.getDoctrineBySpiritId(spirit.id)
         if (existing != null) return existing
         val created = aiRepository.createInitialDoctrineForSpirit(spirit)
@@ -770,15 +853,21 @@ class WanlingRepository(
     suspend fun recordMatchAndEvolve(
         winnerSpirit: SpiritPet,
         loserSpirit: SpiritPet,
-        telemetry: MatchTelemetry
+        telemetry: MatchTelemetry,
+        winnerIsWorldBoss: Boolean = false,
+        loserIsWorldBoss: Boolean = false
     ): EvolvedDoctrineResult {
-        val wDoc = getOrCreateDoctrine(winnerSpirit)
-        val lDoc = getOrCreateDoctrine(loserSpirit)
+        val wDoc = getOrCreateDoctrine(winnerSpirit, persist = !winnerIsWorldBoss)
+        val lDoc = getOrCreateDoctrine(loserSpirit, persist = !loserIsWorldBoss)
         val evolved = aiRepository.evolveDoctrinesAfterMatch(wDoc, lDoc, telemetry)
-        dao.upsertDoctrine(evolved.updatedWinnerDoctrine)
-        dao.upsertDoctrine(evolved.updatedLoserDoctrine)
+        if (!winnerIsWorldBoss) {
+            dao.upsertDoctrine(evolved.updatedWinnerDoctrine)
+        }
+        if (!loserIsWorldBoss && (loserSpirit.id != winnerSpirit.id || winnerIsWorldBoss)) {
+            dao.upsertDoctrine(evolved.updatedLoserDoctrine)
+        }
         logAutonomousEvent(
-            category = "演武进化",
+            category = if (winnerIsWorldBoss || loserIsWorldBoss) "凶兽讨伐" else "演武进化",
             title = "${winnerSpirit.name} 胜 ${loserSpirit.name} · 战术迭代至 Gen.${evolved.updatedLoserDoctrine.generation}",
             detail = evolved.matchSummaryNarrative
         )
@@ -789,14 +878,15 @@ class WanlingRepository(
      * Executes the Periodic Batch Strategy Evolution:
      * 1. Calls the active AI Provider (Local / Firebase Gemini / Universal OpenAI-compatible API)
      * 2. Automatically updates each spirit's skill release weights & doctrine script in Room
-     * 3. Automatically re-assigns the 5-slot Elemental Formation lineup in Room
+     * 3. Optionally re-assigns the 5-slot Elemental Formation lineup atomically in Room when [applyFormationUpdates] is true
      */
     suspend fun executePeriodicStrategyEvolution(
         cycleNumber: Int,
         recentMatches: List<MatchTelemetry>,
         capturedEntities: List<CapturedPetEntity>,
         doctrinesList: List<AgentDoctrineEntity>,
-        config: UniversalProviderConfig
+        config: UniversalProviderConfig,
+        applyFormationUpdates: Boolean = true
     ): PeriodicEvolutionResult {
         val capturedSpiritModels = capturedEntities
             .mapNotNull { pet -> allSpirits.find { it.id == pet.spiritId } }
@@ -850,8 +940,8 @@ class WanlingRepository(
             )
         }
 
-        // 2. Apply recommended 5-element synergy lineup to captured_pets formation slots (1..5)
-        if (capturedEntities.isNotEmpty()) {
+        // 2. Atomically apply recommended 5-element synergy lineup to captured_pets formation slots (1..5)
+        if (applyFormationUpdates && capturedEntities.isNotEmpty()) {
             val chosenPetEntities = mutableListOf<CapturedPetEntity>()
             for (spiritId in result.recommendedFormationSpiritIds) {
                 val matchPet = capturedEntities
@@ -861,24 +951,18 @@ class WanlingRepository(
                     chosenPetEntities.add(matchPet)
                 }
             }
-            // Fill remaining slots up to 5 if needed
             for (pet in capturedEntities.sortedByDescending { it.potentialIV }) {
                 if (chosenPetEntities.size < 5 && !chosenPetEntities.any { it.id == pet.id }) {
                     chosenPetEntities.add(pet)
                 }
             }
-            for (slot in 1..5) {
-                dao.clearFormationSlot(slot)
-            }
-            chosenPetEntities.take(5).forEachIndexed { idx, pet ->
-                dao.setFormationSlot(pet.id, idx + 1)
-            }
+            dao.replaceFormationLineup(chosenPetEntities.take(5).map { it.id })
         }
 
         logAutonomousEvent(
             category = "天罡布阵",
             title = "AI 周期演化 #$cycleNumber · 激活「${result.synergyTitle}」",
-            detail = "${result.synergyReasoning}（同步调整 ${result.skillAdjustments.size} 尊灵宠技能权重）"
+            detail = "${result.synergyReasoning}（同步调整 ${result.skillAdjustments.size} 尊灵宠技能权重${if (applyFormationUpdates) "并自动重排五极阵" else "，已保留玩家手动阵法"}）"
         )
 
         return result
@@ -902,32 +986,51 @@ class WanlingRepository(
         return dao.getCountBySpiritId(spiritId) > 0
     }
 
+    /**
+     * Deterministically enrolls a spirit into Room (used for starter seeding and breeding outcomes).
+     * Never suffers from probabilistic capture failure.
+     */
+    suspend fun enrollGuaranteedPet(
+        spirit: SpiritPet,
+        potentialIV: Int = Random.nextInt(80, 101),
+        level: Int = Random.nextInt(1, 5),
+        notes: String = "收录于${spirit.realm}，身负${spirit.element.title}纯正灵气。"
+    ): CapturedPetEntity {
+        val newPet = CapturedPetEntity(
+            spiritId = spirit.id,
+            customNickname = spirit.name,
+            level = level.coerceIn(1, 60),
+            potentialIV = potentialIV.coerceIn(1, 100),
+            caughtTimestamp = System.currentTimeMillis(),
+            isFavorite = spirit.rarity == SpiritRarity.DIVINE || spirit.rarity == SpiritRarity.EXQUISITE,
+            formationSlot = 0,
+            notes = notes
+        )
+        val generatedId = dao.insert(newPet)
+        return newPet.copy(id = generatedId)
+    }
+
     suspend fun attemptCapture(
         spirit: SpiritPet,
         celestialTimeBonus: Float = 0.15f,
-        useMasterGourd: Boolean = false
+        useMasterGourd: Boolean = false,
+        rankCatchBonus: Float = 0f
     ): Pair<Boolean, CapturedPetEntity?> {
         val baseRate = spirit.rarity.catchBonusRate
         val gourdBonus = if (useMasterGourd) 0.35f else 0.15f
-        val totalSuccessRate = (baseRate + celestialTimeBonus + gourdBonus).coerceIn(0.08f, 0.95f)
+        val totalSuccessRate = (baseRate + celestialTimeBonus + gourdBonus + rankCatchBonus).coerceIn(0.08f, 0.96f)
 
         val roll = Random.nextFloat()
         val success = roll <= totalSuccessRate
 
         if (success) {
-            val baseIv = Random.nextInt(72, 101)
-            val newPet = CapturedPetEntity(
-                spiritId = spirit.id,
-                customNickname = spirit.name,
+            val enrolled = enrollGuaranteedPet(
+                spirit = spirit,
+                potentialIV = Random.nextInt(72, 101),
                 level = Random.nextInt(1, 5),
-                potentialIV = baseIv,
-                caughtTimestamp = System.currentTimeMillis(),
-                isFavorite = spirit.rarity == SpiritRarity.DIVINE || spirit.rarity == SpiritRarity.EXQUISITE,
-                formationSlot = 0,
                 notes = "收录于${spirit.realm}，身负${spirit.element.title}纯正灵气。"
             )
-            val generatedId = dao.insert(newPet)
-            return Pair(true, newPet.copy(id = generatedId))
+            return Pair(true, enrolled)
         }
         return Pair(false, null)
     }
@@ -936,8 +1039,8 @@ class WanlingRepository(
         dao.update(pet)
     }
 
-    suspend fun releasePet(id: Long) {
-        dao.deleteById(id)
+    suspend fun releasePet(id: Long): Boolean {
+        return dao.deleteById(id) > 0
     }
 
     suspend fun toggleFavorite(pet: CapturedPetEntity) {
@@ -950,8 +1053,7 @@ class WanlingRepository(
     }
 
     suspend fun assignFormationSlot(petId: Long, targetSlot: Int) {
-        dao.clearFormationSlot(targetSlot)
-        dao.setFormationSlot(petId, targetSlot)
+        dao.assignFormationSlotAtomic(petId, targetSlot)
     }
 
     suspend fun removeFromFormation(petId: Long) {
@@ -959,21 +1061,52 @@ class WanlingRepository(
         dao.update(pet.copy(formationSlot = 0))
     }
 
-    suspend fun startExpedition(petId: Long, questId: String, durationSeconds: Long) {
-        val pet = dao.getPetById(petId) ?: return
-        val finishTime = System.currentTimeMillis() + (durationSeconds * 1000)
-        dao.update(pet.copy(activeExpeditionQuestId = questId, expeditionFinishTimestamp = finishTime))
+    /**
+     * Starts an expedition, applying a real -30% duration bonus when the dispatched pet's element
+     * matches the quest's recommended element, and persists the effective duration for accurate UI progress.
+     */
+    suspend fun startExpedition(
+        petId: Long,
+        questId: String,
+        durationSeconds: Long
+    ): Pair<Long, Boolean>? {
+        val pet = dao.getPetById(petId) ?: return null
+        val quest = expeditions.find { it.id == questId }
+        val spirit = allSpirits.find { it.id == pet.spiritId }
+        val isElementMatched = quest != null && spirit?.element == quest.recommendedElement
+        val effectiveDuration = if (isElementMatched) {
+            (durationSeconds * 0.70f).roundToInt().toLong().coerceAtLeast(10L)
+        } else {
+            durationSeconds.coerceAtLeast(10L)
+        }
+        val finishTime = System.currentTimeMillis() + (effectiveDuration * 1000L)
+        dao.update(
+            pet.copy(
+                activeExpeditionQuestId = questId,
+                expeditionFinishTimestamp = finishTime,
+                expeditionDurationSeconds = effectiveDuration
+            )
+        )
+        return Pair(effectiveDuration, isElementMatched)
     }
 
-    suspend fun finishExpedition(petId: Long): Pair<Int, String>? {
-        val pet = dao.getPetById(petId) ?: return null
-        val quest = expeditions.find { it.id == pet.activeExpeditionQuestId }
-        val stones = quest?.spiritStonesReward ?: 200
+    /**
+     * Atomically claims a finished expedition (preventing double-claims from concurrent taps/autopilot)
+     * and applies both recommended-element (+25%) and collection-rank reward multipliers.
+     */
+    suspend fun finishExpedition(
+        petId: Long,
+        rankRewardMultiplier: Float = 1.0f
+    ): Triple<Int, String, Boolean>? {
+        val claimedPet = dao.claimFinishedExpeditionAtomic(petId) ?: return null
+        val quest = expeditions.find { it.id == claimedPet.activeExpeditionQuestId }
+        val spirit = allSpirits.find { it.id == claimedPet.spiritId }
+        val isElementMatched = quest != null && spirit?.element == quest.recommendedElement
+        val baseStones = quest?.spiritStonesReward ?: 200
+        val elementBonusMult = if (isElementMatched) 1.25f else 1.0f
+        val finalStones = (baseStones * elementBonusMult * rankRewardMultiplier.coerceAtLeast(1.0f)).roundToInt()
         val elixir = quest?.elixirReward ?: "洗髓丹"
-
-        val newLevel = (pet.level + 1).coerceAtMost(60)
-        dao.update(pet.copy(level = newLevel, activeExpeditionQuestId = null, expeditionFinishTimestamp = 0L))
-        return Pair(stones, elixir)
+        return Triple(finalStones, elixir, isElementMatched)
     }
 
     fun simulateBreeding(

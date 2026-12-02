@@ -17,6 +17,9 @@ interface CapturedPetDao {
     @Query("SELECT * FROM captured_pets WHERE id = :id LIMIT 1")
     suspend fun getPetById(id: Long): CapturedPetEntity?
 
+    @Query("SELECT COUNT(*) FROM captured_pets")
+    suspend fun getCapturedPetCount(): Int
+
     @Query("SELECT COUNT(*) FROM captured_pets WHERE spiritId = :spiritId")
     suspend fun getCountBySpiritId(spiritId: String): Int
 
@@ -30,13 +33,51 @@ interface CapturedPetDao {
     suspend fun delete(pet: CapturedPetEntity)
 
     @Query("DELETE FROM captured_pets WHERE id = :id")
-    suspend fun deleteById(id: Long)
+    suspend fun deleteById(id: Long): Int
 
     @Query("UPDATE captured_pets SET formationSlot = 0 WHERE formationSlot = :slot")
     suspend fun clearFormationSlot(slot: Int)
 
+    @Query("UPDATE captured_pets SET formationSlot = 0 WHERE formationSlot > 0")
+    suspend fun clearAllFormationSlots()
+
     @Query("UPDATE captured_pets SET formationSlot = :slot WHERE id = :id")
     suspend fun setFormationSlot(id: Long, slot: Int)
+
+    @Transaction
+    suspend fun assignFormationSlotAtomic(petId: Long, targetSlot: Int) {
+        clearFormationSlot(targetSlot)
+        setFormationSlot(petId, targetSlot)
+    }
+
+    @Transaction
+    suspend fun replaceFormationLineup(petIds: List<Long>) {
+        clearAllFormationSlots()
+        petIds.take(5).forEachIndexed { idx, petId ->
+            setFormationSlot(petId, idx + 1)
+        }
+    }
+
+    /**
+     * Atomically verifies that [petId] is currently on an active expedition, increments its level,
+     * and clears expedition state so concurrent manual taps and background autopilot cycles
+     * can never double-claim rewards.
+     */
+    @Transaction
+    suspend fun claimFinishedExpeditionAtomic(petId: Long): CapturedPetEntity? {
+        val pet = getPetById(petId) ?: return null
+        if (pet.activeExpeditionQuestId == null) return null
+        val newLevel = (pet.level + 1).coerceAtMost(60)
+        update(
+            pet.copy(
+                level = newLevel,
+                activeExpeditionQuestId = null,
+                expeditionFinishTimestamp = 0L,
+                expeditionDurationSeconds = 0L
+            )
+        )
+        return pet
+    }
 
     @Query("SELECT * FROM agent_doctrines ORDER BY eloRating DESC")
     fun getAllDoctrines(): Flow<List<AgentDoctrineEntity>>

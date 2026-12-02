@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,8 +8,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,7 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.local.CapturedPetEntity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.ExpeditionQuest
 import com.example.ui.components.ElementBadge
 import com.example.ui.components.ShanHaiSpiritPortrait
@@ -35,11 +32,11 @@ fun ExpeditionScreen(
     modifier: Modifier = Modifier
 ) {
     val expeditions = viewModel.expeditions
-    val capturedPets by viewModel.capturedPets.collectAsState()
+    val capturedPets by viewModel.capturedPets.collectAsStateWithLifecycle()
     val allSpirits = viewModel.allSpirits
 
     var selectedQuestToDispatch by remember { mutableStateOf<ExpeditionQuest?>(null) }
-    var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
+    var currentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     // Tick every second to update countdowns
     LaunchedEffect(Unit) {
@@ -61,7 +58,7 @@ fun ExpeditionScreen(
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, JadePrimary.copy(alpha = 0.4f))
+            border = BorderStroke(1.dp, JadePrimary.copy(alpha = 0.4f))
         ) {
             Column(
                 modifier = Modifier
@@ -82,7 +79,7 @@ fun ExpeditionScreen(
                     )
                 }
                 Text(
-                    text = "派遣你的灵宠游历三界十洲，探寻太古仙藏、击退异兽邪灵。远游归来可带回丰厚灵石、稀世育灵丹药并精进修为！",
+                    text = "派遣你的灵宠游历三界十洲，探寻太古仙藏、击退异兽邪灵。五行契合的灵宠耗时缩减 30% 且灵石收益提升 25%！",
                     color = TextSecondary,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
@@ -105,10 +102,7 @@ fun ExpeditionScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = InkCard),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            if (isDone) JadePrimary else GoldSecondary.copy(alpha = 0.5f)
-                        )
+                        border = BorderStroke(1.dp, if (isDone) JadePrimary else GoldSecondary.copy(alpha = 0.5f))
                     ) {
                         Column(
                             modifier = Modifier
@@ -176,7 +170,10 @@ fun ExpeditionScreen(
 
                             LinearProgressIndicator(
                                 progress = {
-                                    val total = (quest?.durationSeconds ?: 60) * 1000f
+                                    val totalSec = pet.expeditionDurationSeconds.takeIf { it > 0L }
+                                        ?: quest?.durationSeconds
+                                        ?: 60L
+                                    val total = totalSec * 1000f
                                     val elapsed = total - timeLeftMs
                                     (elapsed / total).coerceIn(0f, 1f)
                                 },
@@ -204,7 +201,7 @@ fun ExpeditionScreen(
                         .testTag("quest_card_${quest.id}"),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, InkBorder)
+                    border = BorderStroke(1.dp, InkBorder)
                 ) {
                     Column(
                         modifier = Modifier
@@ -268,7 +265,7 @@ fun ExpeditionScreen(
                                     containerColor = InkCardElevated,
                                     disabledContainerColor = InkBorder
                                 ),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, if (!isBusy) JadePrimary else InkBorder),
+                                border = BorderStroke(1.dp, if (!isBusy) JadePrimary else InkBorder),
                                 modifier = Modifier.testTag("btn_dispatch_${quest.id}")
                             ) {
                                 Text(
@@ -308,7 +305,7 @@ fun ExpeditionScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "推荐五行：${quest.recommendedElement.glyph} · ${quest.recommendedElement.title}，契合灵宠可缩短历练并提高掉落！",
+                    text = "推荐五行：${quest.recommendedElement.glyph} · ${quest.recommendedElement.title}，契合灵宠耗时 -30% 且奖励 +25%！",
                     color = TextSecondary,
                     fontSize = 11.sp
                 )
@@ -325,7 +322,7 @@ fun ExpeditionScreen(
                         modifier = Modifier.heightIn(max = 380.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(availablePets) { pet ->
+                        items(availablePets, key = { it.id }) { pet ->
                             val spirit = allSpirits.find { it.id == pet.spiritId }
                             if (spirit != null) {
                                 val isMatched = spirit.element == quest.recommendedElement
