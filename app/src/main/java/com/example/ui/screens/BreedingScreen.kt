@@ -324,8 +324,7 @@ fun BreedingScreen(
     }
 
     // Modal Sheet to pick a Parent Spirit
-    if (showParentPickerForSlot != null) {
-        val slot = showParentPickerForSlot!!
+    showParentPickerForSlot?.let { slot ->
         ModalBottomSheet(
             onDismissRequest = { showParentPickerForSlot = null },
             containerColor = InkSurface

@@ -423,8 +423,7 @@ fun MyCollectionScreen(
     }
 
     // Rename Dialog
-    if (petToRename != null) {
-        val pet = petToRename!!
+    petToRename?.let { pet ->
         AlertDialog(
             onDismissRequest = { petToRename = null },
             title = { Text("赐封灵宠法名", color = TextPrimary) },
@@ -466,8 +465,7 @@ fun MyCollectionScreen(
     }
 
     // Release Dialog
-    if (petToRelease != null) {
-        val pet = petToRelease!!
+    petToRelease?.let { pet ->
         AlertDialog(
             onDismissRequest = { petToRelease = null },
             title = { Text("放归山林确认", color = TextPrimary) },

@@ -47,6 +47,16 @@ import kotlin.math.sin
  * a spirit, renders 3D mini-figurines hovering above occupied slots, and links active synergies
  * with luminous 3D parabolic energy arcs!
  */
+private val FORMATION_SLOT_WORLDS: Map<Int, Vec3> = (1..5).associateWith { slotIdx ->
+    val angle = ((slotIdx - 1) * 72.0 - 90.0) * (PI / 180.0)
+    Vec3(
+        x = cos(angle).toFloat() * 1.24f,
+        y = 0.28f,
+        z = sin(angle).toFloat() * 1.24f
+    )
+}
+private val FORMATION_STAR_ORDER = listOf(1, 3, 5, 2, 4, 1)
+
 @Composable
 fun Formation3DCompassStage(
     slotMap: Map<Int, Pair<CapturedPetEntity, SpiritPet>?>,
@@ -54,9 +64,10 @@ fun Formation3DCompassStage(
     onSelectSlot: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var userYaw by remember { mutableFloatStateOf(0.28f) }
+    val userYawState = remember { mutableFloatStateOf(0.28f) }
     var isDragging by remember { mutableStateOf(false) }
     val divineBitmaps = rememberDivineFigurineBitmaps()
+    val latestOnSelectSlot by rememberUpdatedState(onSelectSlot)
 
     LaunchedEffect(isDragging) {
         if (!isDragging) {
@@ -65,14 +76,14 @@ fun Formation3DCompassStage(
                 withFrameNanos { now ->
                     val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
                     lastNanos = now
-                    userYaw += dt * 0.20f
+                    userYawState.floatValue += dt * 0.20f
                 }
             }
         }
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "formation_3d_stage")
-    val animPhase by infiniteTransition.animateFloat(
+    val animPhaseState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 2f * PI.toFloat(),
         animationSpec = infiniteRepeatable(
@@ -83,14 +94,6 @@ fun Formation3DCompassStage(
 
     // Store latest projected slot screen positions for accurate tap-to-assign hit testing (non-snapshot map avoids draw-phase writes)
     val slotScreenAnchors = remember { HashMap<Int, Offset>() }
-
-    val effectiveYaw = userYaw
-    val stageCamera = Camera3DState(
-        yawRad = effectiveYaw,
-        pitchRad = 0.56f,
-        zoom = 1.0f,
-        fovDistance = 5.4f
-    )
 
     Card(
         modifier = modifier
@@ -117,7 +120,7 @@ fun Formation3DCompassStage(
                             onDragCancel = { isDragging = false }
                         ) { change, dragAmount ->
                             change.consume()
-                            userYaw += dragAmount.x * 0.0085f
+                            userYawState.floatValue += dragAmount.x * 0.0085f
                         }
                     }
                     .pointerInput(Unit) {
@@ -125,11 +128,20 @@ fun Formation3DCompassStage(
                             val hit = slotScreenAnchors.entries
                                 .minByOrNull { (_, pos) -> hypot(tapOffset.x - pos.x, tapOffset.y - pos.y) }
                             if (hit != null && hypot(tapOffset.x - hit.value.x, tapOffset.y - hit.value.y) <= 72f) {
-                                onSelectSlot(hit.key)
+                                latestOnSelectSlot(hit.key)
                             }
                         }
                     }
             ) {
+                val effectiveYaw = userYawState.floatValue
+                val animPhase = animPhaseState.value
+                val stageCamera = Camera3DState(
+                    yawRad = effectiveYaw,
+                    pitchRad = 0.56f,
+                    zoom = 1.0f,
+                    fovDistance = 5.4f
+                )
+
                 val w = size.width
                 val h = size.height
                 val center = Offset(w * 0.5f, h * 0.56f)
@@ -179,21 +191,11 @@ fun Formation3DCompassStage(
                     occlude = false
                 )
 
-                // 3. Compute the 5 Pentagram Lotus Plinth World Positions
-                val slotWorlds = (1..5).associateWith { slotIdx ->
-                    val angle = ((slotIdx - 1) * 72.0 - 90.0) * (PI / 180.0)
-                    Vec3(
-                        x = cos(angle).toFloat() * 1.24f,
-                        y = 0.28f,
-                        z = sin(angle).toFloat() * 1.24f
-                    )
-                }
-
-                // Draw Pentagram Star Etching on Floor connecting all 5 Plinths
-                val starOrder = listOf(1, 3, 5, 2, 4, 1)
+                // 3. Draw Pentagram Star Etching on Floor connecting all 5 Plinths
                 val starPath = Path()
-                starOrder.forEachIndexed { idx, slotId ->
-                    val pt = projectPoint3D(slotWorlds[slotId]!!, stageCamera, center, unitPx).screenPos
+                FORMATION_STAR_ORDER.forEachIndexed { idx, slotId ->
+                    val world = FORMATION_SLOT_WORLDS[slotId] ?: return@forEachIndexed
+                    val pt = projectPoint3D(world, stageCamera, center, unitPx).screenPos
                     if (idx == 0) starPath.moveTo(pt.x, pt.y) else starPath.lineTo(pt.x, pt.y)
                 }
                 drawPath(
@@ -208,10 +210,10 @@ fun Formation3DCompassStage(
                     for (i in occupiedSlots.indices) {
                         val sA = occupiedSlots[i]
                         val sB = occupiedSlots[(i + 1) % occupiedSlots.size]
-                        val wA = slotWorlds[sA]!!
-                        val wB = slotWorlds[sB]!!
-                        val colorA = slotMap[sA]!!.second.element.color
-                        val colorB = slotMap[sB]!!.second.element.color
+                        val wA = FORMATION_SLOT_WORLDS[sA] ?: continue
+                        val wB = FORMATION_SLOT_WORLDS[sB] ?: continue
+                        val colorA = slotMap[sA]?.second?.element?.color ?: GoldLight
+                        val colorB = slotMap[sB]?.second?.element?.color ?: GoldLight
                         val arcPath = Path()
                         val steps = 16
                         for (st in 0..steps) {
@@ -232,7 +234,6 @@ fun Formation3DCompassStage(
                             ),
                             style = Stroke(width = 2.0f, cap = StrokeCap.Round)
                         )
-                        // Traveling luminous energy orb along the 3D arc
                         val sparkT = ((animPhase / (2f * PI.toFloat())) + i * 0.2f) % 1f
                         val sparkWorld = Vec3(
                             x = wA.x + (wB.x - wA.x) * sparkT,
@@ -245,8 +246,8 @@ fun Formation3DCompassStage(
                 }
 
                 // 5. Depth-Sort all 5 Plinths (Back-to-Front Painter's Algorithm) and Draw 3D Figurines!
-                val sortedSlots = (1..5).map { slotId ->
-                    val wPos = slotWorlds[slotId]!!
+                val sortedSlots = (1..5).mapNotNull { slotId ->
+                    val wPos = FORMATION_SLOT_WORLDS[slotId] ?: return@mapNotNull null
                     val proj = projectPoint3D(wPos, stageCamera, center, unitPx)
                     Triple(slotId, wPos, proj)
                 }.sortedByDescending { it.third.zCam }

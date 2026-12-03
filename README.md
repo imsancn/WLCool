@@ -27,7 +27,7 @@ app/src/
     ├── WanlingApplication.kt                       # 进程级 App Check 初始化
     ├── MainActivity.kt                             # Compose 宿主 + 生命周期感知前台通知
     ├── data/
-    │   ├── local/                                  # Room v3 (含显式迁移与 schema 导出)、DataStore 持久化
+    │   ├── local/                                  # Room v4 (含显式迁移、查询索引与 schema 导出)、DataStore 持久化
     │   ├── model/                                  # 灵兽、神通、秘境、古宝、世界 Boss 模型
     │   └── repository/                             # 仓库与通用 AI 演化协议 (Firebase / OpenAI-Compatible / Local)
     ├── domain/

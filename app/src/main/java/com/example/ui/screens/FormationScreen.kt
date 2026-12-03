@@ -344,8 +344,7 @@ fun FormationScreen(
     }
 
     // Modal Sheet to pick a pet for selected slot
-    if (slotSelecting != null) {
-        val targetSlot = slotSelecting!!
+    slotSelecting?.let { targetSlot ->
         ModalBottomSheet(
             onDismissRequest = { viewModel.closeFormationSlotSelector() },
             containerColor = InkSurface

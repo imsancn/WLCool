@@ -294,7 +294,7 @@ fun CelestialBanner(
 ) {
     val weatherType = resolveWeatherFromCelestial(celestialState)
     val infiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "celestial_banner_weather")
-    val weatherProgress by infiniteTransition.animateFloat(
+    val weatherProgressState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
@@ -302,7 +302,7 @@ fun CelestialBanner(
         ),
         label = "banner_weather_prog"
     )
-    val continuousPhase by infiniteTransition.animateFloat(
+    val continuousPhaseState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI.toFloat()),
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
@@ -344,6 +344,8 @@ fun CelestialBanner(
         ) {
             // Miniature Celestial Weather, Light Shafts & Gold-Flecked Ink-Wash Canvas inside the Banner
             Canvas(modifier = Modifier.matchParentSize()) {
+                val continuousPhase = continuousPhaseState.value
+                val weatherProgress = weatherProgressState.value
                 drawXuanPaperInkWashFilter(
                     primaryAccent = weatherType.primaryColor,
                     secondaryAccent = GoldSecondary,

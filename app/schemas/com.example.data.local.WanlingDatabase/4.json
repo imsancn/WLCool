@@ -1,0 +1,280 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "7e2f0479edd62e9b28e38d2db323b611",
+    "entities": [
+      {
+        "tableName": "captured_pets",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `spiritId` TEXT NOT NULL, `customNickname` TEXT NOT NULL, `level` INTEGER NOT NULL, `potentialIV` INTEGER NOT NULL, `caughtTimestamp` INTEGER NOT NULL, `isFavorite` INTEGER NOT NULL, `formationSlot` INTEGER NOT NULL, `notes` TEXT NOT NULL, `expeditionFinishTimestamp` INTEGER NOT NULL, `activeExpeditionQuestId` TEXT, `expeditionDurationSeconds` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spiritId",
+            "columnName": "spiritId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customNickname",
+            "columnName": "customNickname",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "level",
+            "columnName": "level",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "potentialIV",
+            "columnName": "potentialIV",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caughtTimestamp",
+            "columnName": "caughtTimestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isFavorite",
+            "columnName": "isFavorite",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "formationSlot",
+            "columnName": "formationSlot",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expeditionFinishTimestamp",
+            "columnName": "expeditionFinishTimestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activeExpeditionQuestId",
+            "columnName": "activeExpeditionQuestId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "expeditionDurationSeconds",
+            "columnName": "expeditionDurationSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_captured_pets_spiritId",
+            "unique": false,
+            "columnNames": [
+              "spiritId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_captured_pets_spiritId` ON `${TABLE_NAME}` (`spiritId`)"
+          },
+          {
+            "name": "index_captured_pets_formationSlot",
+            "unique": false,
+            "columnNames": [
+              "formationSlot"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_captured_pets_formationSlot` ON `${TABLE_NAME}` (`formationSlot`)"
+          },
+          {
+            "name": "index_captured_pets_isFavorite",
+            "unique": false,
+            "columnNames": [
+              "isFavorite"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_captured_pets_isFavorite` ON `${TABLE_NAME}` (`isFavorite`)"
+          }
+        ]
+      },
+      {
+        "tableName": "agent_doctrines",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`spiritId` TEXT NOT NULL, `generation` INTEGER NOT NULL, `eloRating` INTEGER NOT NULL, `wins` INTEGER NOT NULL, `losses` INTEGER NOT NULL, `doctrineTitle` TEXT NOT NULL, `preferredRange` REAL NOT NULL, `kitingTendency` REAL NOT NULL, `dodgeSensitivity` REAL NOT NULL, `skillBurstBias` REAL NOT NULL, `flankAngleBias` REAL NOT NULL, `survivalPriority` REAL NOT NULL, `lastEvolutionSummary` TEXT NOT NULL, `doctrineCodeSnippet` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`spiritId`))",
+        "fields": [
+          {
+            "fieldPath": "spiritId",
+            "columnName": "spiritId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "generation",
+            "columnName": "generation",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eloRating",
+            "columnName": "eloRating",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wins",
+            "columnName": "wins",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "losses",
+            "columnName": "losses",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "doctrineTitle",
+            "columnName": "doctrineTitle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "preferredRange",
+            "columnName": "preferredRange",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kitingTendency",
+            "columnName": "kitingTendency",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dodgeSensitivity",
+            "columnName": "dodgeSensitivity",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "skillBurstBias",
+            "columnName": "skillBurstBias",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "flankAngleBias",
+            "columnName": "flankAngleBias",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "survivalPriority",
+            "columnName": "survivalPriority",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastEvolutionSummary",
+            "columnName": "lastEvolutionSummary",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "doctrineCodeSnippet",
+            "columnName": "doctrineCodeSnippet",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "spiritId"
+          ]
+        }
+      },
+      {
+        "tableName": "autonomous_logs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, `category` TEXT NOT NULL, `title` TEXT NOT NULL, `detail` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detail",
+            "columnName": "detail",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_autonomous_logs_timestamp",
+            "unique": false,
+            "columnNames": [
+              "timestamp"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_autonomous_logs_timestamp` ON `${TABLE_NAME}` (`timestamp`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7e2f0479edd62e9b28e38d2db323b611')"
+    ]
+  }
+}

@@ -23,6 +23,9 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
     private val prefsStore: WanlingPreferencesStore = WanlingPreferencesStore(application.applicationContext)
     private val arenaEngine: ArenaSimulationEngine = ArenaSimulationEngine()
     private val arenaMutationMutex = Mutex()
+    private val persistenceMutex = Mutex()
+    @Volatile
+    private var isPersistenceHydrated = false
 
     val allSpirits: List<SpiritPet> = repository.allSpirits
     val elementalComboSkills: List<ElementalComboSkill> = DefaultSpiritsData.elementalComboSkills
@@ -209,69 +212,82 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private suspend fun restorePersistedState() {
-        val snap = runCatching { prefsStore.loadSnapshot() }.getOrElse { PersistedGameSnapshot() }
-        _spiritStones.value = snap.spiritStones
-        _bossRaidStage.value = snap.bossRaidStage
-        _unlockedRelics.value = snap.unlockedRelics
-        _equippedRelicBySpirit.value = snap.equippedRelicBySpirit
-        _providerConfig.value = snap.providerConfig
-        periodicCycleCounter = snap.autopilotPrefs.totalPeriodicEvolutions
-        _autopilotStats.update { current ->
-            current.copy(
-                isEnabled = snap.autopilotPrefs.isEnabled,
-                speedMultiplier = snap.autopilotPrefs.speedMultiplier,
-                autoExpeditionEnabled = snap.autopilotPrefs.autoExpeditionEnabled,
-                autoCaptureEnabled = snap.autopilotPrefs.autoCaptureEnabled,
-                autoBreedingEnabled = snap.autopilotPrefs.autoBreedingEnabled,
-                autoFormationEnabled = snap.autopilotPrefs.autoFormationEnabled,
-                totalAutoCaptures = snap.autopilotPrefs.totalAutoCaptures,
-                totalAutoBreeds = snap.autopilotPrefs.totalAutoBreeds,
-                totalAutoExpeditions = snap.autopilotPrefs.totalAutoExpeditions,
-                totalArenaMatches = snap.autopilotPrefs.totalArenaMatches,
-                totalPeriodicEvolutions = snap.autopilotPrefs.totalPeriodicEvolutions
-            )
+        try {
+            val snap = runCatching { prefsStore.loadSnapshot() }.getOrElse { PersistedGameSnapshot() }
+            _spiritStones.value = snap.spiritStones
+            _bossRaidStage.value = snap.bossRaidStage
+            _unlockedRelics.value = snap.unlockedRelics
+            _equippedRelicBySpirit.value = snap.equippedRelicBySpirit
+            _providerConfig.value = snap.providerConfig
+            periodicCycleCounter = snap.autopilotPrefs.totalPeriodicEvolutions
+            _autopilotStats.update { current ->
+                current.copy(
+                    isEnabled = snap.autopilotPrefs.isEnabled,
+                    speedMultiplier = snap.autopilotPrefs.speedMultiplier,
+                    autoExpeditionEnabled = snap.autopilotPrefs.autoExpeditionEnabled,
+                    autoCaptureEnabled = snap.autopilotPrefs.autoCaptureEnabled,
+                    autoBreedingEnabled = snap.autopilotPrefs.autoBreedingEnabled,
+                    autoFormationEnabled = snap.autopilotPrefs.autoFormationEnabled,
+                    totalAutoCaptures = snap.autopilotPrefs.totalAutoCaptures,
+                    totalAutoBreeds = snap.autopilotPrefs.totalAutoBreeds,
+                    totalAutoExpeditions = snap.autopilotPrefs.totalAutoExpeditions,
+                    totalArenaMatches = snap.autopilotPrefs.totalArenaMatches,
+                    totalPeriodicEvolutions = snap.autopilotPrefs.totalPeriodicEvolutions
+                )
+            }
+        } finally {
+            isPersistenceHydrated = true
         }
     }
 
     private fun persistEconomyAsync() {
-        val stones = _spiritStones.value
-        val bossStage = _bossRaidStage.value
-        val relics = _unlockedRelics.value
-        val equipped = _equippedRelicBySpirit.value
+        if (!isPersistenceHydrated) return
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                prefsStore.saveEconomyAndProgression(stones, bossStage, relics, equipped)
+            persistenceMutex.withLock {
+                val stones = _spiritStones.value
+                val bossStage = _bossRaidStage.value
+                val relics = _unlockedRelics.value
+                val equipped = _equippedRelicBySpirit.value
+                runCatching {
+                    prefsStore.saveEconomyAndProgression(stones, bossStage, relics, equipped)
+                }
             }
         }
     }
 
     private fun persistAutopilotAsync() {
-        val s = _autopilotStats.value
+        if (!isPersistenceHydrated) return
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                prefsStore.saveAutopilotPrefs(
-                    PersistedAutopilotPrefs(
-                        isEnabled = s.isEnabled,
-                        speedMultiplier = s.speedMultiplier,
-                        autoExpeditionEnabled = s.autoExpeditionEnabled,
-                        autoCaptureEnabled = s.autoCaptureEnabled,
-                        autoBreedingEnabled = s.autoBreedingEnabled,
-                        autoFormationEnabled = s.autoFormationEnabled,
-                        totalAutoCaptures = s.totalAutoCaptures,
-                        totalAutoBreeds = s.totalAutoBreeds,
-                        totalAutoExpeditions = s.totalAutoExpeditions,
-                        totalArenaMatches = s.totalArenaMatches,
-                        totalPeriodicEvolutions = s.totalPeriodicEvolutions
+            persistenceMutex.withLock {
+                val s = _autopilotStats.value
+                runCatching {
+                    prefsStore.saveAutopilotPrefs(
+                        PersistedAutopilotPrefs(
+                            isEnabled = s.isEnabled,
+                            speedMultiplier = s.speedMultiplier,
+                            autoExpeditionEnabled = s.autoExpeditionEnabled,
+                            autoCaptureEnabled = s.autoCaptureEnabled,
+                            autoBreedingEnabled = s.autoBreedingEnabled,
+                            autoFormationEnabled = s.autoFormationEnabled,
+                            totalAutoCaptures = s.totalAutoCaptures,
+                            totalAutoBreeds = s.totalAutoBreeds,
+                            totalAutoExpeditions = s.totalAutoExpeditions,
+                            totalArenaMatches = s.totalArenaMatches,
+                            totalPeriodicEvolutions = s.totalPeriodicEvolutions
+                        )
                     )
-                )
+                }
             }
         }
     }
 
     private fun persistProviderConfigAsync() {
-        val cfg = _providerConfig.value
+        if (!isPersistenceHydrated) return
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { prefsStore.saveProviderConfig(cfg) }
+            persistenceMutex.withLock {
+                val cfg = _providerConfig.value
+                runCatching { prefsStore.saveProviderConfig(cfg) }
+            }
         }
     }
 
@@ -1117,6 +1133,9 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
                 _celestialState.value = celestialCycles[celestialCycleIndex % celestialCycles.size]
                 celestialCycleIndex++
                 delay(30_000L)
+                while (!_isAppForeground.value) {
+                    delay(1_000L)
+                }
             }
         }
     }

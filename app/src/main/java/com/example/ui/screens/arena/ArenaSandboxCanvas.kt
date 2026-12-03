@@ -146,7 +146,7 @@ internal fun ArenaSandboxCanvas(
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "arena_sandbox_fx")
-    val animPhase by infiniteTransition.animateFloat(
+    val animPhaseState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI.toFloat()),
         animationSpec = infiniteRepeatable(
@@ -178,6 +178,7 @@ internal fun ArenaSandboxCanvas(
             }
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val animPhase = animPhaseState.value
             val scaleX = size.width / 1000f
             val center = arenaWorldToScreen(500f, 310f, 0f, size, perspectiveFactor, shakeOffset).pos
 

@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                         Text(
-                                            text = "山海万灵 · 3D手办演武与全托管生态",
+                                            text = stringResource(R.string.app_subtitle),
                                             fontSize = 11.sp,
                                             color = TextSecondary
                                         )
@@ -183,12 +183,12 @@ class MainActivity : ComponentActivity() {
                                 tonalElevation = 6.dp
                             ) {
                                 val items = listOf(
-                                    NavigationItem(0, "演武", Icons.Filled.SportsKabaddi, Icons.Outlined.SportsKabaddi, "nav_arena"),
-                                    NavigationItem(1, "图鉴", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, "nav_bestiary"),
-                                    NavigationItem(2, "育灵", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_breeding"),
-                                    NavigationItem(3, "阵法", Icons.Filled.Shield, Icons.Outlined.Shield, "nav_formation"),
-                                    NavigationItem(4, "远游", Icons.Filled.Explore, Icons.Outlined.Explore, "nav_expedition"),
-                                    NavigationItem(5, "灵录", Icons.Filled.Pets, Icons.Outlined.Pets, "nav_collection")
+                                    NavigationItem(0, stringResource(R.string.tab_arena), Icons.Filled.SportsKabaddi, Icons.Outlined.SportsKabaddi, "nav_arena"),
+                                    NavigationItem(1, stringResource(R.string.tab_bestiary), Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook, "nav_bestiary"),
+                                    NavigationItem(2, stringResource(R.string.tab_breeding), Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_breeding"),
+                                    NavigationItem(3, stringResource(R.string.tab_formation), Icons.Filled.Shield, Icons.Outlined.Shield, "nav_formation"),
+                                    NavigationItem(4, stringResource(R.string.tab_expedition), Icons.Filled.Explore, Icons.Outlined.Explore, "nav_expedition"),
+                                    NavigationItem(5, stringResource(R.string.tab_collection), Icons.Filled.Pets, Icons.Outlined.Pets, "nav_collection")
                                 )
 
                                 items.forEach { item ->

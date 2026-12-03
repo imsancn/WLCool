@@ -18,7 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.local.CapturedPetEntity
 import com.example.data.model.ExpeditionQuest
+import com.example.data.model.SpiritPet
 import com.example.ui.components.ElementBadge
 import com.example.ui.components.ShanHaiSpiritPortrait
 import com.example.ui.theme.*
@@ -36,14 +38,9 @@ fun ExpeditionScreen(
     val allSpirits = viewModel.allSpirits
 
     var selectedQuestToDispatch by remember { mutableStateOf<ExpeditionQuest?>(null) }
-    var currentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    // Tick every second to update countdowns
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000)
-            currentTime = System.currentTimeMillis()
-        }
+    val ongoingExpeditionPets = remember(capturedPets) {
+        capturedPets.filter { it.activeExpeditionQuestId != null }
     }
 
     Column(
@@ -87,107 +84,14 @@ fun ExpeditionScreen(
             }
         }
 
-        // Active Expeditions Tracker
-        val ongoingExpeditionPets = capturedPets.filter { it.activeExpeditionQuestId != null }
+        // Scoped Active Expeditions Tracker (1Hz countdown ticker runs ONLY while an expedition is counting down)
         if (ongoingExpeditionPets.isNotEmpty()) {
-            Text(text = "【当前游历中灵宠】", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ongoingExpeditionPets.forEach { pet ->
-                    val quest = expeditions.find { it.id == pet.activeExpeditionQuestId }
-                    val spirit = allSpirits.find { it.id == pet.spiritId }
-                    val timeLeftMs = (pet.expeditionFinishTimestamp - currentTime).coerceAtLeast(0)
-                    val isDone = timeLeftMs <= 0
-
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = InkCard),
-                        border = BorderStroke(1.dp, if (isDone) JadePrimary else GoldSecondary.copy(alpha = 0.5f))
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    if (spirit != null) {
-                                        ShanHaiSpiritPortrait(
-                                            spirit = spirit,
-                                            size = 40.dp,
-                                            isMutated = pet.isMutatedVariant
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = pet.customNickname,
-                                            color = TextPrimary,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = quest?.title ?: "秘境探索",
-                                            color = GoldLight,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                }
-
-                                if (isDone) {
-                                    Button(
-                                        onClick = { viewModel.claimExpedition(pet.id) },
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = JadePrimary)
-                                    ) {
-                                        Text(text = "历练圆满 · 领赏", color = InkBlack, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                } else {
-                                    val secondsLeft = (timeLeftMs / 1000)
-                                    val min = secondsLeft / 60
-                                    val sec = secondsLeft % 60
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = InkBlack.copy(alpha = 0.6f)
-                                    ) {
-                                        Text(
-                                            text = "⏳ ${min}分${sec}秒",
-                                            color = GoldLight,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            LinearProgressIndicator(
-                                progress = {
-                                    val totalSec = pet.expeditionDurationSeconds.takeIf { it > 0L }
-                                        ?: quest?.durationSeconds
-                                        ?: 60L
-                                    val total = totalSec * 1000f
-                                    val elapsed = total - timeLeftMs
-                                    (elapsed / total).coerceIn(0f, 1f)
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp)),
-                                color = if (isDone) JadePrimary else GoldSecondary,
-                                trackColor = InkBorder
-                            )
-                        }
-                    }
-                }
-            }
+            OngoingExpeditionsSection(
+                ongoingExpeditionPets = ongoingExpeditionPets,
+                expeditions = expeditions,
+                allSpirits = allSpirits,
+                onClaimExpedition = { viewModel.claimExpedition(it) }
+            )
         }
 
         // Available Quests
@@ -283,8 +187,7 @@ fun ExpeditionScreen(
     }
 
     // Modal to pick a companion for the quest
-    if (selectedQuestToDispatch != null) {
-        val quest = selectedQuestToDispatch!!
+    selectedQuestToDispatch?.let { quest ->
         val availablePets = capturedPets.filter { it.activeExpeditionQuestId == null }
 
         ModalBottomSheet(
@@ -385,6 +288,126 @@ fun ExpeditionScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OngoingExpeditionsSection(
+    ongoingExpeditionPets: List<CapturedPetEntity>,
+    expeditions: List<ExpeditionQuest>,
+    allSpirits: List<SpiritPet>,
+    onClaimExpedition: (Long) -> Unit
+) {
+    var currentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val hasRunningCountdown = ongoingExpeditionPets.any { it.expeditionFinishTimestamp > currentTime }
+
+    // Only tick at 1Hz while at least one expedition is still counting down
+    LaunchedEffect(hasRunningCountdown, ongoingExpeditionPets) {
+        if (hasRunningCountdown) {
+            while (ongoingExpeditionPets.any { it.expeditionFinishTimestamp > currentTime }) {
+                delay(1000L)
+                currentTime = System.currentTimeMillis()
+            }
+        }
+    }
+
+    Text(text = "【当前游历中灵宠】", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ongoingExpeditionPets.forEach { pet ->
+            val quest = expeditions.find { it.id == pet.activeExpeditionQuestId }
+            val spirit = allSpirits.find { it.id == pet.spiritId }
+            val timeLeftMs = (pet.expeditionFinishTimestamp - currentTime).coerceAtLeast(0L)
+            val isDone = timeLeftMs <= 0L
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = InkCard),
+                border = BorderStroke(1.dp, if (isDone) JadePrimary else GoldSecondary.copy(alpha = 0.5f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (spirit != null) {
+                                ShanHaiSpiritPortrait(
+                                    spirit = spirit,
+                                    size = 40.dp,
+                                    isMutated = pet.isMutatedVariant
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = pet.customNickname,
+                                    color = TextPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = quest?.title ?: "秘境探索",
+                                    color = GoldLight,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+
+                        if (isDone) {
+                            Button(
+                                onClick = { onClaimExpedition(pet.id) },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = JadePrimary)
+                            ) {
+                                Text(text = "历练圆满 · 领赏", color = InkBlack, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            val secondsLeft = timeLeftMs / 1000L
+                            val min = secondsLeft / 60L
+                            val sec = secondsLeft % 60L
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = InkBlack.copy(alpha = 0.6f)
+                            ) {
+                                Text(
+                                    text = "⏳ ${min}分${sec}秒",
+                                    color = GoldLight,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    LinearProgressIndicator(
+                        progress = {
+                            val totalSec = pet.expeditionDurationSeconds.takeIf { it > 0L }
+                                ?: quest?.durationSeconds
+                                ?: 60L
+                            val total = totalSec * 1000f
+                            val elapsed = total - timeLeftMs
+                            (elapsed / total).coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp)),
+                        color = if (isDone) JadePrimary else GoldSecondary,
+                        trackColor = InkBorder
+                    )
                 }
             }
         }

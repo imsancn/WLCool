@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AgentDoctrineEntity::class,
         AutonomousLogEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class WanlingDatabase : RoomDatabase() {
@@ -69,6 +69,15 @@ abstract class WanlingDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_captured_pets_spiritId` ON `captured_pets` (`spiritId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_captured_pets_formationSlot` ON `captured_pets` (`formationSlot`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_captured_pets_isFavorite` ON `captured_pets` (`isFavorite`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_autonomous_logs_timestamp` ON `autonomous_logs` (`timestamp`)")
+            }
+        }
+
         fun getDatabase(context: Context): WanlingDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -76,7 +85,7 @@ abstract class WanlingDatabase : RoomDatabase() {
                     WanlingDatabase::class.java,
                     "wanling_pu.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigrationOnDowngrade(true)
                     .build()
                 INSTANCE = instance

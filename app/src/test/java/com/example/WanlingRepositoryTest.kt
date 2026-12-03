@@ -260,4 +260,128 @@ class WanlingRepositoryTest {
         assertNotNull(validateCustomEndpointUrl("ftp://api.openai.com/v1"))
         assertNotNull(validateCustomEndpointUrl("   "))
     }
+
+    @Test
+    fun `WanlingPreferencesStore persists and restores economy, relics, autopilot, and encrypted API key`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = com.example.data.local.WanlingPreferencesStore(context)
+
+        store.saveEconomyAndProgression(
+            spiritStones = 4321,
+            bossRaidStage = 5,
+            unlockedRelics = mapOf("relic_xuanyuan" to 7, "relic_pangu" to 3),
+            equippedRelicBySpirit = mapOf("yinglong" to "relic_pangu")
+        )
+        store.saveAutopilotPrefs(
+            com.example.data.local.PersistedAutopilotPrefs(
+                isEnabled = false,
+                speedMultiplier = 4,
+                autoExpeditionEnabled = true,
+                autoCaptureEnabled = false,
+                autoBreedingEnabled = false,
+                autoFormationEnabled = true,
+                totalAutoCaptures = 9,
+                totalAutoBreeds = 4,
+                totalAutoExpeditions = 7,
+                totalArenaMatches = 31,
+                totalPeriodicEvolutions = 6
+            )
+        )
+        store.saveProviderConfig(
+            UniversalProviderConfig(
+                providerType = com.example.data.repository.LlmProviderType.OPENAI_COMPATIBLE,
+                customEndpointUrl = "https://api.deepseek.com/v1/chat/completions",
+                customModelName = "deepseek-chat",
+                customApiKey = "sk-persisted-secret-999",
+                evolutionIntervalMatches = 5
+            )
+        )
+
+        val restored = store.loadSnapshot()
+        assertEquals(4321, restored.spiritStones)
+        assertEquals(5, restored.bossRaidStage)
+        assertEquals(7, restored.unlockedRelics["relic_xuanyuan"])
+        assertEquals(3, restored.unlockedRelics["relic_pangu"])
+        assertEquals("relic_pangu", restored.equippedRelicBySpirit["yinglong"])
+        assertFalse(restored.autopilotPrefs.isEnabled)
+        assertEquals(4, restored.autopilotPrefs.speedMultiplier)
+        assertTrue(restored.autopilotPrefs.autoFormationEnabled)
+        assertFalse(restored.autopilotPrefs.autoCaptureEnabled)
+        assertEquals(31, restored.autopilotPrefs.totalArenaMatches)
+        assertEquals("deepseek-chat", restored.providerConfig.customModelName)
+        assertEquals("sk-persisted-secret-999", restored.providerConfig.customApiKey)
+    }
+
+    @Test
+    fun `room migrations 1_2, 2_3, and 3_4 preserve captured_pets rows and create expected indexes`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "migration_test_v1_to_v4.db"
+        context.deleteDatabase(dbName)
+
+        // Create a raw v1 schema SQLite database with a pre-existing row
+        val sqliteHelper = object : android.database.sqlite.SQLiteOpenHelper(context, dbName, null, 1) {
+            override fun onCreate(sqldb: android.database.sqlite.SQLiteDatabase) {
+                sqldb.execSQL(
+                    """
+                    CREATE TABLE `captured_pets` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `spiritId` TEXT NOT NULL,
+                        `customNickname` TEXT NOT NULL,
+                        `level` INTEGER NOT NULL,
+                        `potentialIV` INTEGER NOT NULL,
+                        `caughtTimestamp` INTEGER NOT NULL,
+                        `isFavorite` INTEGER NOT NULL,
+                        `formationSlot` INTEGER NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `expeditionFinishTimestamp` INTEGER NOT NULL,
+                        `activeExpeditionQuestId` TEXT
+                    )
+                    """.trimIndent()
+                )
+                sqldb.execSQL(
+                    """
+                    INSERT INTO `captured_pets`
+                    (spiritId, customNickname, level, potentialIV, caughtTimestamp, isFavorite, formationSlot, notes, expeditionFinishTimestamp, activeExpeditionQuestId)
+                    VALUES ('yinglong', '太古应龙', 12, 95, 1700000000000, 1, 1, 'v1老档灵兽', 0, NULL)
+                    """.trimIndent()
+                )
+            }
+            override fun onUpgrade(sqldb: android.database.sqlite.SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        sqliteHelper.writableDatabase.close()
+
+        // Open via Room v4 with all explicit migrations and verify data + schema integrity
+        val migratedDb = Room.databaseBuilder(context, WanlingDatabase::class.java, dbName)
+            .addMigrations(
+                WanlingDatabase.MIGRATION_1_2,
+                WanlingDatabase.MIGRATION_2_3,
+                WanlingDatabase.MIGRATION_3_4
+            )
+            .allowMainThreadQueries()
+            .build()
+
+        try {
+            val count = kotlinx.coroutines.runBlocking { migratedDb.capturedPetDao().getCapturedPetCount() }
+            assertEquals("Pre-existing v1 row must survive v1->v4 migration", 1, count)
+            val pets = kotlinx.coroutines.runBlocking { migratedDb.capturedPetDao().getAllCaptured().first() }
+            assertEquals("太古应龙", pets.first().customNickname)
+            assertEquals(0L, pets.first().expeditionDurationSeconds)
+
+            // Verify indexes created by MIGRATION_3_4
+            val cursor = migratedDb.openHelper.readableDatabase.query(
+                "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name IN ('captured_pets', 'autonomous_logs')"
+            )
+            val indexNames = mutableSetOf<String>()
+            cursor.use {
+                while (it.moveToNext()) indexNames.add(it.getString(0))
+            }
+            assertTrue(indexNames.contains("index_captured_pets_spiritId"))
+            assertTrue(indexNames.contains("index_captured_pets_formationSlot"))
+            assertTrue(indexNames.contains("index_captured_pets_isFavorite"))
+            assertTrue(indexNames.contains("index_autonomous_logs_timestamp"))
+        } finally {
+            migratedDb.close()
+            context.deleteDatabase(dbName)
+        }
+    }
 }

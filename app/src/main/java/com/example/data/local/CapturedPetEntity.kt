@@ -1,9 +1,17 @@
 package com.example.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "captured_pets")
+@Entity(
+    tableName = "captured_pets",
+    indices = [
+        Index(value = ["spiritId"]),
+        Index(value = ["formationSlot"]),
+        Index(value = ["isFavorite"])
+    ]
+)
 data class CapturedPetEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -57,7 +65,12 @@ data class AgentDoctrineEntity(
         }
 }
 
-@Entity(tableName = "autonomous_logs")
+@Entity(
+    tableName = "autonomous_logs",
+    indices = [
+        Index(value = ["timestamp"])
+    ]
+)
 data class AutonomousLogEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,

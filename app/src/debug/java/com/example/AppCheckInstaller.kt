@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.core.content.edit
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
@@ -34,10 +35,10 @@ object AppCheckInstaller {
                     "$DEBUG_STORE_PREFIX$persistenceKey",
                     Context.MODE_PRIVATE
                 )
-                // apply() updates the in-memory map synchronously and flushes asynchronously off the main thread.
-                prefs.edit()
-                    .putString(DEBUG_SECRET_KEY, debugToken)
-                    .apply()
+                // KTX edit() commits asynchronously via apply() off the main thread.
+                prefs.edit {
+                    putString(DEBUG_SECRET_KEY, debugToken)
+                }
                 Log.d(TAG, "App Check debug secret configured successfully.")
             }
 

@@ -172,7 +172,7 @@ fun CelestialTaijiEmblem(
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "taiji_spin")
-    val spinAngle by infiniteTransition.animateFloat(
+    val spinAngleState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -182,6 +182,7 @@ fun CelestialTaijiEmblem(
     )
 
     Canvas(modifier = modifier.size(size)) {
+        val spinAngle = spinAngleState.value
         val cx = this.size.width * 0.5f
         val cy = this.size.height * 0.5f
         val r = minOf(cx, cy)
@@ -262,6 +263,9 @@ fun CelestialTaijiEmblem(
  * Full-screen Canvas backdrop combining gold-flecked Xuan-paper texture, multi-layered ink-wash diffusion blotches,
  * celestial heavenly orb, volumetric god-rays, 3-layer Song-Yuan mountain-mist silhouettes,
  * dual-linked miniature weather particles, and interactive touch ink-ripples.
+ *
+ * All animated state values are read inside the Draw phase (`Canvas`) so the composable triggers
+ * 0 recompositions/sec while smoothly animating.
  */
 @Composable
 fun ShanHaiInkWeatherBackdrop(
@@ -274,7 +278,7 @@ fun ShanHaiInkWeatherBackdrop(
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "shanhai_ink_weather_backdrop")
 
-    val continuousPhase by infiniteTransition.animateFloat(
+    val continuousPhaseState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI.toFloat()),
         animationSpec = infiniteRepeatable(
@@ -283,7 +287,7 @@ fun ShanHaiInkWeatherBackdrop(
         label = "continuous_phase"
     )
 
-    val weatherProgress by infiniteTransition.animateFloat(
+    val weatherProgressState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -298,21 +302,23 @@ fun ShanHaiInkWeatherBackdrop(
 
     // Smoothly animate ritual vortex intensity when capturing
     val isRitualActive = captureRitualState != null && captureRitualState.isRunning
-    val ritualVortexPull by animateFloatAsState(
+    val ritualVortexPullState = animateFloatAsState(
         targetValue = if (isRitualActive) 1f else 0f,
         animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
         label = "ritual_vortex_pull"
     )
 
-    // Frame clock for smooth touch ripple expansion
-    var rippleClockMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(touchRipples.size) {
-        if (touchRipples.isNotEmpty()) {
-            val endAt = System.currentTimeMillis() + 1300L
+    // Frame clock for smooth touch ripple expansion; keyed on newest timestamp so taps beyond cap=6 keep animating
+    val rippleClockMsState = remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val latestRippleTimestamp = touchRipples.lastOrNull()?.createdAtMs
+    LaunchedEffect(latestRippleTimestamp) {
+        if (latestRippleTimestamp != null) {
+            val endAt = latestRippleTimestamp + 1350L
             while (System.currentTimeMillis() < endAt) {
-                rippleClockMs = System.currentTimeMillis()
+                rippleClockMsState.longValue = System.currentTimeMillis()
                 kotlinx.coroutines.delay(16L)
             }
+            rippleClockMsState.longValue = System.currentTimeMillis()
         }
     }
 
@@ -321,6 +327,11 @@ fun ShanHaiInkWeatherBackdrop(
             .fillMaxSize()
             .testTag("shanhai_ink_weather_backdrop")
     ) {
+        val continuousPhase = continuousPhaseState.value
+        val weatherProgress = weatherProgressState.value
+        val ritualVortexPull = ritualVortexPullState.value
+        val rippleClockMs = rippleClockMsState.longValue
+
         // 1. Gold-Flecked Xuan-Paper Base & Organic Capillary Ink Blotches (洒金宣纸宿墨晕染层)
         drawXuanPaperInkWashFilter(
             primaryAccent = primaryWeather.primaryColor,
@@ -1587,7 +1598,7 @@ fun MiniatureWeatherResonanceCard(
     val isTimeMatched = spirit.element == celestialState.elementAffinity
 
     val infiniteTransition = rememberInfiniteTransition(label = "resonance_preview")
-    val animProgress by infiniteTransition.animateFloat(
+    val animProgressState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -1595,7 +1606,7 @@ fun MiniatureWeatherResonanceCard(
         ),
         label = "resonance_prog"
     )
-    val animPhase by infiniteTransition.animateFloat(
+    val animPhaseState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI.toFloat()),
         animationSpec = infiniteRepeatable(
@@ -1622,12 +1633,14 @@ fun MiniatureWeatherResonanceCard(
         )
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Live Canvas Miniature Weather + Realm Micro-Climate Preview Window
+            // Live Canvas Miniature Weather + Realm Micro-Climate Preview Window (0 recompositions/sec)
             Canvas(
                 modifier = Modifier
                     .matchParentSize()
                     .clip(RoundedCornerShape(14.dp))
             ) {
+                val animProgress = animProgressState.value
+                val animPhase = animPhaseState.value
                 drawXuanPaperInkWashFilter(
                     primaryAccent = primaryWeather.primaryColor,
                     secondaryAccent = realmClimate.accentColor,
