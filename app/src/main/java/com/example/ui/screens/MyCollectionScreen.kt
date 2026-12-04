@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,16 +12,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.local.CapturedPetEntity
+import com.example.data.local.DefaultSpiritsData
 import com.example.data.repository.resolveCollectionRank
 import com.example.ui.components.Card3DTiltParallaxContainer
 import com.example.ui.components.ElementBadge
@@ -41,15 +44,21 @@ fun MyCollectionScreen(
     modifier: Modifier = Modifier
 ) {
     val capturedPets by viewModel.capturedPets.collectAsStateWithLifecycle()
-    val allSpirits = viewModel.allSpirits
-    val totalCount = allSpirits.size
+    val totalCount = viewModel.allSpirits.size
     val capturedSpiritIds by viewModel.capturedSpiritIds.collectAsStateWithLifecycle()
     val distinctCapturedCount = capturedSpiritIds.size
 
-    var selectedSubTab by remember { mutableIntStateOf(0) } // 0: 全部, 1: 收藏精选, 2: 阵法出战
-    var petToRename by remember { mutableStateOf<CapturedPetEntity?>(null) }
-    var renameInput by remember { mutableStateOf("") }
-    var petToRelease by remember { mutableStateOf<CapturedPetEntity?>(null) }
+    var selectedSubTab by rememberSaveable { mutableIntStateOf(0) } // 0: 全部, 1: 收藏精选, 2: 阵法出战
+    var petIdToRename by rememberSaveable { mutableStateOf<Long?>(null) }
+    var renameInput by rememberSaveable { mutableStateOf("") }
+    var petIdToRelease by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val petToRename = remember(capturedPets, petIdToRename) {
+        petIdToRename?.let { id -> capturedPets.find { it.id == id } }
+    }
+    val petToRelease = remember(capturedPets, petIdToRelease) {
+        petIdToRelease?.let { id -> capturedPets.find { it.id == id } }
+    }
 
     val filteredList = remember(capturedPets, selectedSubTab) {
         when (selectedSubTab) {
@@ -248,7 +257,7 @@ fun MyCollectionScreen(
             }
         } else {
             items(filteredList, key = { it.id }) { pet ->
-                val spirit = allSpirits.find { it.id == pet.spiritId }
+                val spirit = DefaultSpiritsData.spiritById[pet.spiritId]
                 if (spirit != null) {
                     val isCelestialMatched = spirit.element == celestialState.elementAffinity
                     Card3DTiltParallaxContainer(
@@ -259,7 +268,8 @@ fun MyCollectionScreen(
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("captured_pet_card_${pet.id}"),
+                                .testTag("captured_pet_card_${pet.id}")
+                                .clickable(role = Role.Button) { viewModel.selectSpiritDetail(spirit) },
                             shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(containerColor = InkCard.copy(alpha = 0.90f)),
                             border = BorderStroke(
@@ -386,7 +396,7 @@ fun MyCollectionScreen(
                                 // Rename
                                 IconButton(
                                     onClick = {
-                                        petToRename = pet
+                                        petIdToRename = pet.id
                                         renameInput = pet.customNickname
                                     },
                                     modifier = Modifier.size(36.dp)
@@ -401,7 +411,7 @@ fun MyCollectionScreen(
 
                                 // Release
                                 IconButton(
-                                    onClick = { petToRelease = pet },
+                                    onClick = { petIdToRelease = pet.id },
                                     modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
@@ -425,7 +435,7 @@ fun MyCollectionScreen(
     // Rename Dialog
     petToRename?.let { pet ->
         AlertDialog(
-            onDismissRequest = { petToRename = null },
+            onDismissRequest = { petIdToRename = null },
             title = { Text("赐封灵宠法名", color = TextPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -449,14 +459,14 @@ fun MyCollectionScreen(
                         if (renameInput.isNotBlank()) {
                             viewModel.updateNickname(pet.id, renameInput.trim())
                         }
-                        petToRename = null
+                        petIdToRename = null
                     }
                 ) {
                     Text("封赐", color = JadeLight)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { petToRename = null }) {
+                TextButton(onClick = { petIdToRename = null }) {
                     Text("取消", color = TextTertiary)
                 }
             },
@@ -466,28 +476,42 @@ fun MyCollectionScreen(
 
     // Release Dialog
     petToRelease?.let { pet ->
+        val activeStatusHint = buildList {
+            if (pet.formationSlot > 0) add("正在天罡阵第 ${pet.formationSlot} 席位护法")
+            if (pet.activeExpeditionQuestId != null) add("正在仙家秘境远游历练")
+        }.joinToString("，且")
         AlertDialog(
-            onDismissRequest = { petToRelease = null },
+            onDismissRequest = { petIdToRelease = null },
             title = { Text("放归山林确认", color = TextPrimary) },
             text = {
-                Text(
-                    text = "确认将【${pet.customNickname}】放归天地山海？放归后灵兽回归造化，将为你反哺 120 灵石精粹。",
-                    color = TextSecondary,
-                    fontSize = 13.sp
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "确认将【${pet.customNickname}】放归天地山海？放归后灵兽回归造化，将为你反哺 120 灵石精粹。",
+                        color = TextSecondary,
+                        fontSize = 13.sp
+                    )
+                    if (activeStatusHint.isNotEmpty()) {
+                        Text(
+                            text = "⚠️ 注意：该灵宠当前$activeStatusHint，放归后将一并卸下阵位与历练进度！",
+                            color = CinnabarLight,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.releasePet(pet.id)
-                        petToRelease = null
+                        petIdToRelease = null
                     }
                 ) {
                     Text("放归天地", color = CinnabarLight)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { petToRelease = null }) {
+                TextButton(onClick = { petIdToRelease = null }) {
                     Text("留下", color = TextTertiary)
                 }
             },

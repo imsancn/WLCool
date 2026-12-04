@@ -1032,9 +1032,12 @@ object DefaultSpiritsData {
         )
     )
 
-    fun getSpiritById(id: String): SpiritPet? {
-        return spirits.find { it.id == id }
-    }
+    val spiritById: Map<String, SpiritPet> = spirits.associateBy { it.id }
+    val questById: Map<String, ExpeditionQuest> = expeditions.associateBy { it.id }
+    val realmById: Map<String, BattlefieldRealm> = battlefieldRealms.associateBy { it.id }
+    val relicById: Map<String, AncientRelic> = ancientRelics.associateBy { it.id }
+
+    fun getSpiritById(id: String): SpiritPet? = spiritById[id]
 }
 
 

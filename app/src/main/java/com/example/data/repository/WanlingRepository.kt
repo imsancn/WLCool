@@ -816,6 +816,78 @@ class LocalEvolutionaryAiRepository : AiStrategyRepository {
     }
 }
 
+data class BreedingResonanceInfo(
+    val title: String,
+    val detail: String,
+    val mutationChanceBonus: Int,
+    val minIvBonus: Int
+)
+
+fun elixirMutationBonus(elixir: String): Int = when (elixir) {
+    "洗髓丹" -> 15
+    "融灵草" -> 25
+    "帝流浆" -> 40
+    else -> 5
+}
+
+/**
+ * Single source of truth for Five-Element Breeding Resonance (shared between UI preview and simulation).
+ */
+fun evaluateBreedingResonance(a: SpiritElement, b: SpiritElement): BreedingResonanceInfo {
+    fun isGenerating(x: SpiritElement, y: SpiritElement): Boolean =
+        (x == SpiritElement.WATER && y == SpiritElement.WOOD) ||
+            (x == SpiritElement.WOOD && y == SpiritElement.FIRE) ||
+            (x == SpiritElement.FIRE && y == SpiritElement.EARTH) ||
+            (x == SpiritElement.EARTH && y == SpiritElement.METAL) ||
+            (x == SpiritElement.METAL && y == SpiritElement.WATER)
+
+    fun isCountering(x: SpiritElement, y: SpiritElement): Boolean =
+        (x == SpiritElement.WATER && y == SpiritElement.FIRE) ||
+            (x == SpiritElement.FIRE && y == SpiritElement.METAL) ||
+            (x == SpiritElement.METAL && y == SpiritElement.WOOD) ||
+            (x == SpiritElement.WOOD && y == SpiritElement.EARTH) ||
+            (x == SpiritElement.EARTH && y == SpiritElement.WATER)
+
+    return when {
+        a == b -> BreedingResonanceInfo(
+            title = "同脉归元（${a.title}本源纯化）",
+            detail = "同源血脉共鸣，幼灵保底潜能 +5，异化率额外 +6%",
+            mutationChanceBonus = 6,
+            minIvBonus = 5
+        )
+        isGenerating(a, b) || isGenerating(b, a) -> {
+            val pairTitle = when {
+                (a == SpiritElement.WATER && b == SpiritElement.WOOD) || (a == SpiritElement.WOOD && b == SpiritElement.WATER) -> "水木相生（生机浩瀚）"
+                (a == SpiritElement.WOOD && b == SpiritElement.FIRE) || (a == SpiritElement.FIRE && b == SpiritElement.WOOD) -> "木火通明（真元炽盛）"
+                (a == SpiritElement.FIRE && b == SpiritElement.EARTH) || (a == SpiritElement.EARTH && b == SpiritElement.FIRE) -> "火土相生（岳立千仞）"
+                (a == SpiritElement.EARTH && b == SpiritElement.METAL) || (a == SpiritElement.METAL && b == SpiritElement.EARTH) -> "土金相涵（神锋破煞）"
+                else -> "金水生辉（龙凤同呈）"
+            }
+            BreedingResonanceInfo(
+                title = pairTitle,
+                detail = "五行相生激发造化异变，异化率大幅 +15%，保底潜能 +4",
+                mutationChanceBonus = 15,
+                minIvBonus = 4
+            )
+        }
+        isCountering(a, b) || isCountering(b, a) -> {
+            val (dom, sub) = if (isCountering(a, b)) a to b else b to a
+            BreedingResonanceInfo(
+                title = "阴阳激荡（${dom.glyph}${sub.glyph}破立淬血）",
+                detail = "相克灵力对冲淬炼真骨，异化率额外 +10%，保底潜能 +2",
+                mutationChanceBonus = 10,
+                minIvBonus = 2
+            )
+        }
+        else -> BreedingResonanceInfo(
+            title = "天地和合（九霄阴阳交感）",
+            detail = "异禀天雷与五行交感，异化率额外 +8%，保底潜能 +3",
+            mutationChanceBonus = 8,
+            minIvBonus = 3
+        )
+    }
+}
+
 class WanlingRepository(
     private val dao: CapturedPetDao,
     val aiRepository: AiStrategyRepository = SwitchableUniversalAiRepository()
@@ -860,11 +932,14 @@ class WanlingRepository(
         val wDoc = getOrCreateDoctrine(winnerSpirit, persist = !winnerIsWorldBoss)
         val lDoc = getOrCreateDoctrine(loserSpirit, persist = !loserIsWorldBoss)
         val evolved = aiRepository.evolveDoctrinesAfterMatch(wDoc, lDoc, telemetry)
-        if (!winnerIsWorldBoss) {
-            dao.upsertDoctrine(evolved.updatedWinnerDoctrine)
+        val batchDoctrines = buildList {
+            if (!winnerIsWorldBoss) add(evolved.updatedWinnerDoctrine)
+            if (!loserIsWorldBoss && (loserSpirit.id != winnerSpirit.id || winnerIsWorldBoss)) {
+                add(evolved.updatedLoserDoctrine)
+            }
         }
-        if (!loserIsWorldBoss && (loserSpirit.id != winnerSpirit.id || winnerIsWorldBoss)) {
-            dao.upsertDoctrine(evolved.updatedLoserDoctrine)
+        if (batchDoctrines.isNotEmpty()) {
+            dao.upsertDoctrines(batchDoctrines)
         }
         logAutonomousEvent(
             category = if (winnerIsWorldBoss || loserIsWorldBoss) "凶兽讨伐" else "演武进化",
@@ -877,8 +952,7 @@ class WanlingRepository(
     /**
      * Executes the Periodic Batch Strategy Evolution:
      * 1. Calls the active AI Provider (Local / Firebase Gemini / Universal OpenAI-compatible API)
-     * 2. Automatically updates each spirit's skill release weights & doctrine script in Room
-     * 3. Optionally re-assigns the 5-slot Elemental Formation lineup atomically in Room when [applyFormationUpdates] is true
+     * 2. Commits all updated doctrines, optional 5-slot formation lineup, and pruned log entry in ONE SQLite transaction.
      */
     suspend fun executePeriodicStrategyEvolution(
         cycleNumber: Int,
@@ -889,7 +963,7 @@ class WanlingRepository(
         applyFormationUpdates: Boolean = true
     ): PeriodicEvolutionResult {
         val capturedSpiritModels = capturedEntities
-            .mapNotNull { pet -> allSpirits.find { it.id == pet.spiritId } }
+            .mapNotNull { pet -> DefaultSpiritsData.spiritById[pet.spiritId] }
             .distinctBy { it.id }
             .ifEmpty { allSpirits.take(6) }
 
@@ -903,10 +977,10 @@ class WanlingRepository(
             config = config
         )
 
-        // 1. Apply skill release weight adjustments to AgentDoctrineEntity in Room
-        for (adj in result.skillAdjustments) {
-            val sp = allSpirits.find { it.id == adj.spiritId } ?: continue
-            val existing = getOrCreateDoctrine(sp)
+        val now = System.currentTimeMillis()
+        val updatedDoctrines = result.skillAdjustments.mapNotNull { adj ->
+            val sp = DefaultSpiritsData.spiritById[adj.spiritId] ?: return@mapNotNull null
+            val existing = doctrineMap[sp.id] ?: dao.getDoctrineBySpiritId(sp.id) ?: aiRepository.createInitialDoctrineForSpirit(sp)
             val newGen = existing.generation + 1
             val newTitle = localHelper.deriveDoctrineTitle(
                 sp.element,
@@ -925,44 +999,52 @@ class WanlingRepository(
                 existing.flankAngleBias,
                 adj.newSurvivalPriority
             )
-            dao.upsertDoctrine(
-                existing.copy(
-                    generation = newGen,
-                    doctrineTitle = newTitle,
-                    skillBurstBias = adj.newSkillBurstBias,
-                    preferredRange = adj.newPreferredRange,
-                    dodgeSensitivity = adj.newDodgeSensitivity,
-                    survivalPriority = adj.newSurvivalPriority,
-                    lastEvolutionSummary = "[周期策略调优 #$cycleNumber] ${adj.adjustmentReason}",
-                    doctrineCodeSnippet = newSnippet,
-                    updatedAt = System.currentTimeMillis()
-                )
+            existing.copy(
+                generation = newGen,
+                doctrineTitle = newTitle,
+                skillBurstBias = adj.newSkillBurstBias,
+                preferredRange = adj.newPreferredRange,
+                dodgeSensitivity = adj.newDodgeSensitivity,
+                survivalPriority = adj.newSurvivalPriority,
+                lastEvolutionSummary = "[周期策略调优 #$cycleNumber] ${adj.adjustmentReason}",
+                doctrineCodeSnippet = newSnippet,
+                updatedAt = now
             )
         }
 
-        // 2. Atomically apply recommended 5-element synergy lineup to captured_pets formation slots (1..5)
-        if (applyFormationUpdates && capturedEntities.isNotEmpty()) {
+        val recommendedFormationPetIds: List<Long>? = if (applyFormationUpdates && capturedEntities.isNotEmpty()) {
             val chosenPetEntities = mutableListOf<CapturedPetEntity>()
+            val chosenIds = HashSet<Long>()
             for (spiritId in result.recommendedFormationSpiritIds) {
                 val matchPet = capturedEntities
-                    .filter { it.spiritId == spiritId && !chosenPetEntities.contains(it) }
+                    .filter { it.spiritId == spiritId && !chosenIds.contains(it.id) }
                     .maxByOrNull { it.level * 10 + it.potentialIV }
                 if (matchPet != null && chosenPetEntities.size < 5) {
                     chosenPetEntities.add(matchPet)
+                    chosenIds.add(matchPet.id)
                 }
             }
             for (pet in capturedEntities.sortedByDescending { it.potentialIV }) {
-                if (chosenPetEntities.size < 5 && !chosenPetEntities.any { it.id == pet.id }) {
+                if (chosenPetEntities.size < 5 && chosenIds.add(pet.id)) {
                     chosenPetEntities.add(pet)
                 }
             }
-            dao.replaceFormationLineup(chosenPetEntities.take(5).map { it.id })
+            chosenPetEntities.take(5).map { it.id }
+        } else {
+            null
         }
 
-        logAutonomousEvent(
+        val logEntry = AutonomousLogEntity(
+            timestamp = now,
             category = "天罡布阵",
             title = "AI 周期演化 #$cycleNumber · 激活「${result.synergyTitle}」",
             detail = "${result.synergyReasoning}（同步调整 ${result.skillAdjustments.size} 尊灵宠技能权重${if (applyFormationUpdates) "并自动重排五极阵" else "，已保留玩家手动阵法"}）"
+        )
+
+        dao.applyPeriodicEvolutionAtomic(
+            updatedDoctrines = updatedDoctrines,
+            recommendedFormationPetIds = recommendedFormationPetIds,
+            log = logEntry
         )
 
         return result
@@ -988,21 +1070,27 @@ class WanlingRepository(
 
     /**
      * Deterministically enrolls a spirit into Room (used for starter seeding and breeding outcomes).
-     * Never suffers from probabilistic capture failure.
+     * When [isMutated] is true, uses [SpiritPet.mutationVariantName] as the initial nickname and marks favorite.
      */
     suspend fun enrollGuaranteedPet(
         spirit: SpiritPet,
         potentialIV: Int = Random.nextInt(80, 101),
         level: Int = Random.nextInt(1, 5),
-        notes: String = "收录于${spirit.realm}，身负${spirit.element.title}纯正灵气。"
+        notes: String = "收录于${spirit.realm}，身负${spirit.element.title}纯正灵气。",
+        isMutated: Boolean = false
     ): CapturedPetEntity {
+        val displayNickname = if (isMutated) {
+            spirit.mutationVariantName ?: "${spirit.name}·异化"
+        } else {
+            spirit.name
+        }
         val newPet = CapturedPetEntity(
             spiritId = spirit.id,
-            customNickname = spirit.name,
+            customNickname = displayNickname,
             level = level.coerceIn(1, 60),
             potentialIV = potentialIV.coerceIn(1, 100),
             caughtTimestamp = System.currentTimeMillis(),
-            isFavorite = spirit.rarity == SpiritRarity.DIVINE || spirit.rarity == SpiritRarity.EXQUISITE,
+            isFavorite = isMutated || spirit.rarity == SpiritRarity.DIVINE || spirit.rarity == SpiritRarity.EXQUISITE,
             formationSlot = 0,
             notes = notes
         )
@@ -1071,8 +1159,8 @@ class WanlingRepository(
         durationSeconds: Long
     ): Pair<Long, Boolean>? {
         val pet = dao.getPetById(petId) ?: return null
-        val quest = expeditions.find { it.id == questId }
-        val spirit = allSpirits.find { it.id == pet.spiritId }
+        val quest = DefaultSpiritsData.questById[questId]
+        val spirit = DefaultSpiritsData.spiritById[pet.spiritId]
         val isElementMatched = quest != null && spirit?.element == quest.recommendedElement
         val effectiveDuration = if (isElementMatched) {
             (durationSeconds * 0.70f).roundToInt().toLong().coerceAtLeast(10L)
@@ -1099,8 +1187,8 @@ class WanlingRepository(
         rankRewardMultiplier: Float = 1.0f
     ): Triple<Int, String, Boolean>? {
         val claimedPet = dao.claimFinishedExpeditionAtomic(petId) ?: return null
-        val quest = expeditions.find { it.id == claimedPet.activeExpeditionQuestId }
-        val spirit = allSpirits.find { it.id == claimedPet.spiritId }
+        val quest = claimedPet.activeExpeditionQuestId?.let { DefaultSpiritsData.questById[it] }
+        val spirit = DefaultSpiritsData.spiritById[claimedPet.spiritId]
         val isElementMatched = quest != null && spirit?.element == quest.recommendedElement
         val baseStones = quest?.spiritStonesReward ?: 200
         val elementBonusMult = if (isElementMatched) 1.25f else 1.0f
@@ -1114,31 +1202,12 @@ class WanlingRepository(
         parentB: SpiritPet,
         elixir: String = "无"
     ): BreedingOutcome {
-        val elixirBonus = when (elixir) {
-            "洗髓丹" -> 15
-            "融灵草" -> 25
-            "帝流浆" -> 40
-            else -> 5
-        }
+        val elixirBonus = elixirMutationBonus(elixir)
+        val resonance = evaluateBreedingResonance(parentA.element, parentB.element)
 
-        val resonanceTitle = when {
-            parentA.element == parentB.element -> "同脉归元（${parentA.element.title}属性大契合）"
-            (parentA.element == SpiritElement.WATER && parentB.element == SpiritElement.WOOD) ||
-                    (parentA.element == SpiritElement.WOOD && parentB.element == SpiritElement.WATER) -> "水木相生（生机浩瀚）"
-            (parentA.element == SpiritElement.WOOD && parentB.element == SpiritElement.FIRE) ||
-                    (parentA.element == SpiritElement.FIRE && parentB.element == SpiritElement.WOOD) -> "木火通明（真元炽盛）"
-            (parentA.element == SpiritElement.FIRE && parentB.element == SpiritElement.EARTH) ||
-                    (parentA.element == SpiritElement.EARTH && parentB.element == SpiritElement.FIRE) -> "火土相生（岳立千仞）"
-            (parentA.element == SpiritElement.EARTH && parentB.element == SpiritElement.METAL) ||
-                    (parentA.element == SpiritElement.METAL && parentB.element == SpiritElement.EARTH) -> "土金相涵（神锋破煞）"
-            (parentA.element == SpiritElement.METAL && parentB.element == SpiritElement.WATER) ||
-                    (parentA.element == SpiritElement.WATER && parentB.element == SpiritElement.METAL) -> "金水生辉（龙凤同呈）"
-            else -> "天地和合（阴阳互补）"
-        }
-
-        val baseMutationChance = (15 + elixirBonus)
+        val totalMutationChance = (10 + elixirBonus + resonance.mutationChanceBonus).coerceIn(5, 95)
         val roll = Random.nextInt(1, 101)
-        val isMutated = roll <= baseMutationChance
+        val isMutated = roll <= totalMutationChance
 
         val chosenParent = if (Random.nextBoolean()) parentA else parentB
         val potentialMutations = allSpirits.filter { it.rarity >= chosenParent.rarity && it.id != parentA.id && it.id != parentB.id }
@@ -1146,14 +1215,15 @@ class WanlingRepository(
 
         val skillsPool = (parentA.divineSkills + parentB.divineSkills).map { it.name }.distinct()
         val inherited = skillsPool.shuffled().take(2)
-        val iv = Random.nextInt(82, 101)
+        val minIv = (82 + resonance.minIvBonus).coerceAtMost(96)
+        val iv = Random.nextInt(minIv, 101)
 
         return BreedingOutcome(
             child = chosenParent,
             isMutated = isMutated,
             mutationOffspring = mutationOffspring,
             inheritedSkills = inherited,
-            resonanceTitle = resonanceTitle,
+            resonanceTitle = resonance.title,
             ivScore = iv
         )
     }

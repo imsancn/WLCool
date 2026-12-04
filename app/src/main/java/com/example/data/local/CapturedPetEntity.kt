@@ -28,7 +28,10 @@ data class CapturedPetEntity(
     val expeditionDurationSeconds: Long = 0L
 ) {
     val isMutatedVariant: Boolean
-        get() = potentialIV >= 92 || notes.contains("异化") || notes.contains("变异")
+        get() = potentialIV >= 92 ||
+            notes.contains("异化") ||
+            notes.contains("变异") ||
+            customNickname == DefaultSpiritsData.spiritById[spiritId]?.mutationVariantName
 }
 
 @Entity(tableName = "agent_doctrines")

@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,12 +42,14 @@ fun SpiritDetailBottomSheet(
     captureRitualState: WanlingViewModel.CaptureRitualState? = null,
     onCycleWeather: () -> Unit = {}
 ) {
-    var previewMutatedForm by remember(spirit.id) { mutableStateOf(false) }
+    var previewMutatedForm by rememberSaveable(spirit.id) { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val activeRitual = captureRitualState?.takeIf { it.spiritId == spirit.id }
     val isRitualRunning = activeRitual?.isRunning == true
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = InkBlack,
         dragHandle = {
             BottomSheetDefaults.DragHandle(color = GoldSecondary.copy(alpha = 0.6f))

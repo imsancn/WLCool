@@ -40,12 +40,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -153,9 +155,9 @@ fun ArenaScreen(
     val ancientRelics = viewModel.ancientRelics
     val worldBosses = viewModel.worldBosses
 
-    var selectedBottomTab by remember { mutableIntStateOf(0) } // 0: 凶兽劫与古宝, 1: 灵识基因, 2: 万法神通, 3: 演化API, 4: 太虚天梯, 5: 自治流水
-    var showCustomApiDialog by remember { mutableStateOf(false) }
-    var arenaCameraMode by remember { mutableStateOf(ArenaCameraMode.PERSPECTIVE_3D) }
+    var selectedBottomTab by rememberSaveable { mutableIntStateOf(0) } // 0: 凶兽劫与古宝, 1: 灵识基因, 2: 万法神通, 3: 演化API, 4: 太虚天梯, 5: 自治流水
+    var showCustomApiDialog by rememberSaveable { mutableStateOf(false) }
+    var arenaCameraMode by rememberSaveable { mutableStateOf(ArenaCameraMode.PERSPECTIVE_3D) }
 
     Column(
         modifier = modifier
@@ -257,7 +259,7 @@ fun ArenaScreen(
                             color = if (isRandomMode) JadePrimary.copy(alpha = 0.25f) else InkSurfaceVariant,
                             border = BorderStroke(1.dp, if (isRandomMode) JadeLight else InkBorder),
                             modifier = Modifier
-                                .clickable { viewModel.selectBattlefieldRealm(null) }
+                                .clickable(role = Role.Button) { viewModel.selectBattlefieldRealm(null) }
                                 .testTag("btn_realm_random")
                         ) {
                             Text(
@@ -279,7 +281,7 @@ fun ArenaScreen(
                                     if (isSelected) GoldLight else realm.primaryElement.color.copy(alpha = 0.4f)
                                 ),
                                 modifier = Modifier
-                                    .clickable { viewModel.selectBattlefieldRealm(realm.id) }
+                                    .clickable(role = Role.Button) { viewModel.selectBattlefieldRealm(realm.id) }
                                     .testTag("btn_realm_${realm.id}")
                             ) {
                                 Row(
@@ -366,7 +368,7 @@ fun ArenaScreen(
                                 color = if (selected) GoldLight else InkBorder
                             ),
                             modifier = Modifier
-                                .clickable { arenaCameraMode = mode }
+                                .clickable(role = Role.Button) { arenaCameraMode = mode }
                                 .testTag("btn_arena_cam_${mode.name.lowercase()}")
                         ) {
                             Text(
@@ -462,7 +464,7 @@ fun ArenaScreen(
                                 color = InkSurfaceVariant,
                                 border = BorderStroke(0.8.dp, JadeLight.copy(alpha = 0.5f)),
                                 modifier = Modifier
-                                    .clickable { viewModel.manualMoveBlueDirection(dx, dy) }
+                                    .clickable(role = Role.Button) { viewModel.manualMoveBlueDirection(dx, dy) }
                                     .testTag("btn_manual_dir_$idx")
                             ) {
                                 Text(
@@ -493,7 +495,7 @@ fun ArenaScreen(
                                 border = BorderStroke(1.dp, tint.copy(alpha = 0.75f)),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clickable { viewModel.manualCastBlueSkill(cat) }
+                                    .clickable(role = Role.Button) { viewModel.manualCastBlueSkill(cat) }
                                     .testTag("btn_manual_skill_$idx")
                             ) {
                                 Column(
@@ -583,7 +585,7 @@ fun ArenaScreen(
                                 border = BorderStroke(1.dp, if (isSelected) JadeLight else JadePrimary.copy(alpha = 0.5f)),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clickable { viewModel.placeDivinationStake(true, amt) }
+                                    .clickable(role = Role.Button) { viewModel.placeDivinationStake(true, amt) }
                                     .testTag("btn_bet_blue_$amt")
                             ) {
                                 Column(
@@ -615,7 +617,7 @@ fun ArenaScreen(
                                 border = BorderStroke(1.dp, if (isSelected) CinnabarLight else CinnabarTertiary.copy(alpha = 0.6f)),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clickable { viewModel.placeDivinationStake(false, amt) }
+                                    .clickable(role = Role.Button) { viewModel.placeDivinationStake(false, amt) }
                                     .testTag("btn_bet_red_$amt")
                             ) {
                                 Column(
@@ -687,7 +689,7 @@ fun ArenaScreen(
                                 border = BorderStroke(1.dp, GoldSecondary.copy(alpha = 0.55f)),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clickable { action() }
+                                    .clickable(role = Role.Button) { action() }
                                     .testTag("btn_god_power_$idx")
                             ) {
                                 Column(
@@ -776,7 +778,7 @@ fun ArenaScreen(
                                 border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.6f)),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clickable { viewModel.triggerComboSkillInArena(combo) }
+                                    .clickable(role = Role.Button) { viewModel.triggerComboSkillInArena(combo) }
                                     .testTag("btn_combo_${combo.id}")
                             ) {
                                 Row(

@@ -56,6 +56,7 @@ private val FORMATION_SLOT_WORLDS: Map<Int, Vec3> = (1..5).associateWith { slotI
     )
 }
 private val FORMATION_STAR_ORDER = listOf(1, 3, 5, 2, 4, 1)
+private val FORMATION_STAR_DASH_EFFECT = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
 
 @Composable
 fun Formation3DCompassStage(
@@ -68,6 +69,8 @@ fun Formation3DCompassStage(
     var isDragging by remember { mutableStateOf(false) }
     val divineBitmaps = rememberDivineFigurineBitmaps()
     val latestOnSelectSlot by rememberUpdatedState(onSelectSlot)
+    val occupiedSlots = remember(slotMap) { (1..5).filter { slotMap[it] != null } }
+    val scratchPath = remember { Path() }
 
     LaunchedEffect(isDragging) {
         if (!isDragging) {
@@ -192,20 +195,19 @@ fun Formation3DCompassStage(
                 )
 
                 // 3. Draw Pentagram Star Etching on Floor connecting all 5 Plinths
-                val starPath = Path()
+                scratchPath.rewind()
                 FORMATION_STAR_ORDER.forEachIndexed { idx, slotId ->
                     val world = FORMATION_SLOT_WORLDS[slotId] ?: return@forEachIndexed
                     val pt = projectPoint3D(world, stageCamera, center, unitPx).screenPos
-                    if (idx == 0) starPath.moveTo(pt.x, pt.y) else starPath.lineTo(pt.x, pt.y)
+                    if (idx == 0) scratchPath.moveTo(pt.x, pt.y) else scratchPath.lineTo(pt.x, pt.y)
                 }
                 drawPath(
-                    path = starPath,
+                    path = scratchPath,
                     color = GoldSecondary.copy(alpha = if (synergyCount > 0) 0.52f else 0.24f),
-                    style = Stroke(width = 1.4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f))
+                    style = Stroke(width = 1.4f, pathEffect = FORMATION_STAR_DASH_EFFECT)
                 )
 
                 // 4. Draw 3D Parabolic Synergy Energy Arcs between Occupied Plinths!
-                val occupiedSlots = (1..5).filter { slotMap[it] != null }
                 if (occupiedSlots.size >= 2) {
                     for (i in occupiedSlots.indices) {
                         val sA = occupiedSlots[i]
@@ -214,7 +216,7 @@ fun Formation3DCompassStage(
                         val wB = FORMATION_SLOT_WORLDS[sB] ?: continue
                         val colorA = slotMap[sA]?.second?.element?.color ?: GoldLight
                         val colorB = slotMap[sB]?.second?.element?.color ?: GoldLight
-                        val arcPath = Path()
+                        scratchPath.rewind()
                         val steps = 16
                         for (st in 0..steps) {
                             val t = st / steps.toFloat()
@@ -225,10 +227,10 @@ fun Formation3DCompassStage(
                                 z = wA.z + (wB.z - wA.z) * t
                             )
                             val scr = projectPoint3D(pWorld, stageCamera, center, unitPx).screenPos
-                            if (st == 0) arcPath.moveTo(scr.x, scr.y) else arcPath.lineTo(scr.x, scr.y)
+                            if (st == 0) scratchPath.moveTo(scr.x, scr.y) else scratchPath.lineTo(scr.x, scr.y)
                         }
                         drawPath(
-                            path = arcPath,
+                            path = scratchPath,
                             brush = Brush.linearGradient(
                                 colors = listOf(colorA.copy(alpha = 0.72f), GoldLight.copy(alpha = 0.85f), colorB.copy(alpha = 0.72f))
                             ),

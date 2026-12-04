@@ -114,6 +114,9 @@ fun arenaScreenToWorld(
     return Offset(u * 1000f, v * 620f)
 }
 
+private val ARENA_FLOOR_SCRATCH_PATH = ThreadLocalScratch { Path() }
+private val ARENA_PILLAR_SCRATCH_PATH = ThreadLocalScratch { Path() }
+
 /**
  * Draws the 3D Perspective Floating Jade/Obsidian Arena Slab, Extruded Cliff Rim,
  * Perspective Bagua Grid & Tilted Central Compass!
@@ -125,6 +128,7 @@ fun DrawScope.drawArena3DStageFloor(
     animPhase: Float,
     shakeOffset: Offset
 ) {
+    val scratchPath = ARENA_FLOOR_SCRATCH_PATH.obtain()
     val tl = arenaWorldToScreen(0f, 0f, 0f, size, perspectiveFactor, shakeOffset).pos
     val tr = arenaWorldToScreen(1000f, 0f, 0f, size, perspectiveFactor, shakeOffset).pos
     val br = arenaWorldToScreen(1000f, 620f, 0f, size, perspectiveFactor, shakeOffset).pos
@@ -146,7 +150,8 @@ fun DrawScope.drawArena3DStageFloor(
     // Distant floating mountain silhouettes above horizon when in 3D/2.5D mode
     if (perspectiveFactor > 0.15f) {
         val horizonY = tl.y + 8f
-        val peakPath = Path().apply {
+        scratchPath.apply {
+            rewind()
             moveTo(0f, horizonY)
             lineTo(size.width * 0.14f, horizonY - 22f * perspectiveFactor)
             lineTo(size.width * 0.28f, horizonY - 6f * perspectiveFactor)
@@ -157,7 +162,7 @@ fun DrawScope.drawArena3DStageFloor(
             close()
         }
         drawPath(
-            path = peakPath,
+            path = scratchPath,
             brush = Brush.verticalGradient(
                 colors = listOf(realmColor.copy(alpha = 0.24f), InkBlack.copy(alpha = 0.9f)),
                 startY = horizonY - 28f,
@@ -169,7 +174,8 @@ fun DrawScope.drawArena3DStageFloor(
     // 2. Extruded 3D Stone/Jade Slab Thickness at front edge (悬空演武石台厚边)
     val slabThickness = 15f * perspectiveFactor
     if (slabThickness > 1f) {
-        val frontEdgePath = Path().apply {
+        scratchPath.apply {
+            rewind()
             moveTo(bl.x, bl.y)
             lineTo(br.x, br.y)
             lineTo(br.x, br.y + slabThickness)
@@ -177,7 +183,7 @@ fun DrawScope.drawArena3DStageFloor(
             close()
         }
         drawPath(
-            path = frontEdgePath,
+            path = scratchPath,
             brush = Brush.verticalGradient(
                 colors = listOf(
                     blendColor(InkCardElevated, GoldDark, 0.35f),
@@ -196,7 +202,8 @@ fun DrawScope.drawArena3DStageFloor(
     }
 
     // 3. Perspective Arena Deck Surface
-    val deckPath = Path().apply {
+    scratchPath.apply {
+        rewind()
         moveTo(tl.x, tl.y)
         lineTo(tr.x, tr.y)
         lineTo(br.x, br.y)
@@ -204,7 +211,7 @@ fun DrawScope.drawArena3DStageFloor(
         close()
     }
     drawPath(
-        path = deckPath,
+        path = scratchPath,
         brush = Brush.radialGradient(
             colors = listOf(
                 realmColor.copy(alpha = 0.25f),
@@ -217,7 +224,7 @@ fun DrawScope.drawArena3DStageFloor(
         )
     )
     drawPath(
-        path = deckPath,
+        path = scratchPath,
         brush = Brush.linearGradient(
             colors = listOf(GoldLight.copy(alpha = 0.75f), realmColor.copy(alpha = 0.65f), GoldDark.copy(alpha = 0.85f))
         ),
@@ -251,7 +258,7 @@ fun DrawScope.drawArena3DStageFloor(
     // 5. Perspective Projected Central Celestial Bagua Compass
     fun drawFloorCircle(worldRadius: Float, color: Color, strokeWidth: Float, dashed: Boolean = false, spin: Float = 0f) {
         val steps = 36
-        val path = Path()
+        scratchPath.rewind()
         for (s in 0..steps) {
             val a = (s.toFloat() / steps) * (2f * PI.toFloat()) + spin
             val pt = arenaWorldToScreen(
@@ -262,11 +269,11 @@ fun DrawScope.drawArena3DStageFloor(
                 perspectiveFactor,
                 shakeOffset
             ).pos
-            if (s == 0) path.moveTo(pt.x, pt.y) else path.lineTo(pt.x, pt.y)
+            if (s == 0) scratchPath.moveTo(pt.x, pt.y) else scratchPath.lineTo(pt.x, pt.y)
         }
-        path.close()
+        scratchPath.close()
         drawPath(
-            path = path,
+            path = scratchPath,
             color = color,
             style = Stroke(
                 width = strokeWidth,
@@ -300,6 +307,7 @@ fun DrawScope.drawArena3DPillar(
     perspectiveFactor: Float,
     shakeOffset: Offset
 ) {
+    val scratchPath = ARENA_PILLAR_SCRATCH_PATH.obtain()
     val pillarHeight = 36f * (0.25f + 0.75f * perspectiveFactor)
     val baseProj = arenaWorldToScreen(worldX, worldY, 0f, size, perspectiveFactor, shakeOffset)
     val topProj = arenaWorldToScreen(worldX, worldY, pillarHeight, size, perspectiveFactor, shakeOffset)
@@ -319,7 +327,8 @@ fun DrawScope.drawArena3DPillar(
 
     // Extruded Vertical Shaft
     if (pillarHeight > 4f) {
-        val shaftPath = Path().apply {
+        scratchPath.apply {
+            rewind()
             moveTo(topProj.pos.x - radX, topProj.pos.y)
             lineTo(topProj.pos.x + radX, topProj.pos.y)
             lineTo(baseProj.pos.x + radX, baseProj.pos.y)
@@ -327,7 +336,7 @@ fun DrawScope.drawArena3DPillar(
             close()
         }
         drawPath(
-            path = shaftPath,
+            path = scratchPath,
             brush = Brush.horizontalGradient(
                 colors = listOf(
                     blendColor(InkCardElevated, GoldSecondary, 0.28f),
@@ -343,7 +352,8 @@ fun DrawScope.drawArena3DPillar(
     }
 
     // Carved Octagonal Cap at Pillar Top
-    val octPath = Path().apply {
+    scratchPath.apply {
+        rewind()
         for (i in 0 until 8) {
             val a = (i * 45.0 + 22.5) * (PI / 180.0)
             val px = topProj.pos.x + cos(a).toFloat() * radX
@@ -353,13 +363,13 @@ fun DrawScope.drawArena3DPillar(
         close()
     }
     drawPath(
-        path = octPath,
+        path = scratchPath,
         brush = Brush.radialGradient(
             colors = listOf(blendColor(InkCardElevated, realmColor, 0.35f), InkBlack),
             center = topProj.pos,
             radius = radX.coerceAtLeast(4f)
         )
     )
-    drawPath(octPath, color = GoldLight.copy(alpha = 0.85f), style = Stroke(width = 2.0f, join = StrokeJoin.Round))
+    drawPath(scratchPath, color = GoldLight.copy(alpha = 0.85f), style = Stroke(width = 2.0f, join = StrokeJoin.Round))
     drawCircle(color = GoldLight.copy(alpha = 0.78f), radius = radX * 0.24f, center = topProj.pos)
 }

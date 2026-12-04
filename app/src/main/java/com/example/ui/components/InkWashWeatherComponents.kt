@@ -162,6 +162,9 @@ fun resolveRealmMicroClimate(spirit: SpiritPet): RealmMicroClimate {
     }
 }
 
+private val TAIJI_BAGUA_DASH_EFFECT = PathEffect.dashPathEffect(floatArrayOf(5f, 3.5f), 0f)
+private val WEATHER_SCRATCH_PATH = ThreadLocalScratch { Path() }
+
 /**
  * Animated rotating Taiji & 8-Star Astrolabe Canvas Emblem for CelestialBanner
  */
@@ -206,7 +209,7 @@ fun CelestialTaijiEmblem(
                 center = Offset(cx, cy),
                 style = Stroke(
                     width = 1.3f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 3.5f), 0f)
+                    pathEffect = TAIJI_BAGUA_DASH_EFFECT
                 )
             )
         }
@@ -665,6 +668,7 @@ fun DrawScope.drawCelestialLightShafts(
     secondaryColor: Color,
     phase: Float
 ) {
+    val scratchPath = WEATHER_SCRATCH_PATH.obtain()
     val w = size.width
     val h = size.height
     for (i in 0 until 3) {
@@ -673,7 +677,8 @@ fun DrawScope.drawCelestialLightShafts(
         val botX = topX - w * 0.48f
         val shaftWidthTop = w * 0.07f
         val shaftWidthBot = w * 0.20f
-        val shaftPath = Path().apply {
+        scratchPath.apply {
+            rewind()
             moveTo(topX, 0f)
             lineTo(topX + shaftWidthTop, 0f)
             lineTo(botX + shaftWidthBot, h * 0.68f)
@@ -682,7 +687,7 @@ fun DrawScope.drawCelestialLightShafts(
         }
         val alphaPulse = 0.045f + 0.025f * sin(phase + i * 1.1f).coerceAtLeast(0f)
         drawPath(
-            path = shaftPath,
+            path = scratchPath,
             brush = Brush.verticalGradient(
                 0.0f to (if (i == 1) GoldLight else accentColor).copy(alpha = alphaPulse * 1.4f),
                 0.55f to secondaryColor.copy(alpha = alphaPulse * 0.6f),
@@ -702,11 +707,13 @@ private fun DrawScope.drawBreathingInkMountains(
     secondaryAccent: Color,
     phase: Float
 ) {
+    val scratchPath = WEATHER_SCRATCH_PATH.obtain()
     val w = size.width
     val h = size.height
 
     // Layer 1: Distant misty peaks (远山青黛淡墨)
-    val farMountain = Path().apply {
+    scratchPath.apply {
+        rewind()
         moveTo(0f, h * 0.32f)
         cubicTo(
             w * 0.18f, h * (0.20f + 0.012f * sin(phase * 0.5f)),
@@ -723,7 +730,7 @@ private fun DrawScope.drawBreathingInkMountains(
         close()
     }
     drawPath(
-        path = farMountain,
+        path = scratchPath,
         brush = Brush.verticalGradient(
             colors = listOf(
                 primaryAccent.copy(alpha = 0.12f),
@@ -736,7 +743,8 @@ private fun DrawScope.drawBreathingInkMountains(
     )
 
     // Layer 2: Midground craggy mountain ridge with fine gilded contour (中峦金碧山水描金脊)
-    val midMountain = Path().apply {
+    scratchPath.apply {
+        rewind()
         moveTo(0f, h * 0.46f)
         cubicTo(
             w * 0.15f, h * 0.36f,
@@ -753,7 +761,7 @@ private fun DrawScope.drawBreathingInkMountains(
         close()
     }
     drawPath(
-        path = midMountain,
+        path = scratchPath,
         brush = Brush.verticalGradient(
             colors = listOf(
                 Color(0xFF0A1411).copy(alpha = 0.62f),
@@ -765,7 +773,8 @@ private fun DrawScope.drawBreathingInkMountains(
         )
     )
     // Delicate gilded ridge line (金丝勾勒山脊)
-    val midRidge = Path().apply {
+    scratchPath.apply {
+        rewind()
         moveTo(0f, h * 0.46f)
         cubicTo(
             w * 0.15f, h * 0.36f,
@@ -779,7 +788,7 @@ private fun DrawScope.drawBreathingInkMountains(
         )
     }
     drawPath(
-        path = midRidge,
+        path = scratchPath,
         brush = Brush.horizontalGradient(
             colors = listOf(
                 Color.Transparent,
@@ -793,7 +802,8 @@ private fun DrawScope.drawBreathingInkMountains(
     )
 
     // Layer 3: Foreground drifting ink-mist valley & golden cloud ribbon (近景流云墨浪)
-    val midCloud = Path().apply {
+    scratchPath.apply {
+        rewind()
         val yBase = h * 0.68f
         moveTo(0f, yBase)
         cubicTo(
@@ -806,7 +816,7 @@ private fun DrawScope.drawBreathingInkMountains(
         close()
     }
     drawPath(
-        path = midCloud,
+        path = scratchPath,
         brush = Brush.verticalGradient(
             colors = listOf(
                 secondaryAccent.copy(alpha = 0.08f),

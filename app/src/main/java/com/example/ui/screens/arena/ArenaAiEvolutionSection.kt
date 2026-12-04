@@ -38,12 +38,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.DefaultSpiritsData
 import com.example.data.model.SpiritPet
 import com.example.data.repository.LlmProviderType
 import com.example.data.repository.PeriodicEvolutionResult
@@ -344,7 +347,7 @@ internal fun UniversalAiEvolutionHubSection(
                         border = BorderStroke(1.dp, if (isSelected) JadeLight else InkBorder),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onSelectProvider(type) }
+                            .clickable(role = Role.Button) { onSelectProvider(type) }
                             .testTag("provider_option_${type.name.lowercase()}")
                     ) {
                         Row(
@@ -449,7 +452,7 @@ internal fun UniversalAiEvolutionHubSection(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         latestEvolution.recommendedFormationSpiritIds.forEachIndexed { idx, sid ->
-                            val sp = allSpirits.find { it.id == sid }
+                            val sp = DefaultSpiritsData.spiritById[sid] ?: allSpirits.find { it.id == sid }
                             if (sp != null) {
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
@@ -573,10 +576,10 @@ internal fun CustomApiConfigDialog(
     onDismiss: () -> Unit,
     onSave: (endpoint: String, model: String, apiKey: String) -> Boolean
 ) {
-    var endpoint by remember { mutableStateOf(currentConfig.customEndpointUrl) }
-    var model by remember { mutableStateOf(currentConfig.customModelName) }
-    var apiKey by remember { mutableStateOf(currentConfig.customApiKey) }
-    var showApiKey by remember { mutableStateOf(false) }
+    var endpoint by rememberSaveable { mutableStateOf(currentConfig.customEndpointUrl) }
+    var model by rememberSaveable { mutableStateOf(currentConfig.customModelName) }
+    var apiKey by rememberSaveable { mutableStateOf(currentConfig.customApiKey) }
+    var showApiKey by rememberSaveable { mutableStateOf(false) }
 
     val candidateUrl = endpoint.trim().ifBlank { "https://api.openai.com/v1/chat/completions" }
     val urlError = remember(candidateUrl) { validateCustomEndpointUrl(candidateUrl) }

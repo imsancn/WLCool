@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.BattlefieldHazardType
 import com.example.data.model.SkillTrajectoryPattern
+import com.example.domain.arena.ArenaFighter
 import com.example.domain.arena.ArenaMatchState
 import com.example.ui.components.ArenaCameraMode
 import com.example.ui.components.Camera3DState
@@ -81,6 +82,8 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
+private val INK_BLOOM_DASH_EFFECT = PathEffect.dashPathEffect(floatArrayOf(12f, 6f), 0f)
+
 @Composable
 internal fun ArenaSandboxCanvas(
     state: ArenaMatchState,
@@ -93,6 +96,8 @@ internal fun ArenaSandboxCanvas(
     val realmColor = realm.primaryElement.color
     val secondaryRealmColor = realm.secondaryElement.color
     val divineBitmaps = rememberDivineFigurineBitmaps()
+    val sortedObstacles = remember(state.obstacles) { state.obstacles.sortedBy { it.y } }
+    val scratchPath = remember { Path() }
 
     val targetPerspective = when (cameraMode) {
         ArenaCameraMode.PERSPECTIVE_3D -> 1.0f
@@ -207,20 +212,22 @@ internal fun ArenaSandboxCanvas(
                 }
                 "realm_buzhou" -> {
                     for (rIdx in -1..1) {
-                        val rift = Path().apply {
+                        scratchPath.apply {
+                            rewind()
                             moveTo(size.width * (0.22f + rIdx * 0.12f), size.height * 0.12f)
                             lineTo(size.width * (0.45f + rIdx * 0.08f), size.height * 0.44f)
                             lineTo(size.width * (0.38f + rIdx * 0.10f), size.height * 0.62f)
                             lineTo(size.width * (0.68f + rIdx * 0.12f), size.height * 0.88f)
                         }
-                        drawPath(rift, color = realmColor.copy(alpha = 0.25f), style = Stroke(width = 3.2f))
-                        drawPath(rift, color = GoldLight.copy(alpha = 0.38f), style = Stroke(width = 1.1f))
+                        drawPath(scratchPath, color = realmColor.copy(alpha = 0.25f), style = Stroke(width = 3.2f))
+                        drawPath(scratchPath, color = GoldLight.copy(alpha = 0.38f), style = Stroke(width = 1.1f))
                     }
                 }
                 "realm_guixu" -> {
                     for (wRow in 1..4) {
                         val wy = size.height * (wRow / 5f)
-                        val wave = Path().apply {
+                        scratchPath.apply {
+                            rewind()
                             moveTo(0f, wy)
                             cubicTo(
                                 size.width * 0.33f, wy + sin(animPhase + wRow) * 18f,
@@ -228,13 +235,14 @@ internal fun ArenaSandboxCanvas(
                                 size.width, wy
                             )
                         }
-                        drawPath(wave, color = ElementWater.copy(alpha = 0.22f), style = Stroke(width = 1.6f))
+                        drawPath(scratchPath, color = ElementWater.copy(alpha = 0.22f), style = Stroke(width = 1.6f))
                     }
                 }
                 "realm_nanming" -> {
                     for (v in 0..5) {
                         val ang = v * (PI.toFloat() / 3f)
-                        val vein = Path().apply {
+                        scratchPath.apply {
+                            rewind()
                             moveTo(center.x, center.y)
                             quadraticTo(
                                 center.x + cos(ang + 0.3f) * size.width * 0.22f,
@@ -243,8 +251,8 @@ internal fun ArenaSandboxCanvas(
                                 center.y + sin(ang) * size.height * 0.46f
                             )
                         }
-                        drawPath(vein, color = CinnabarLight.copy(alpha = 0.22f), style = Stroke(width = 2.4f))
-                        drawPath(vein, color = GoldLight.copy(alpha = 0.30f), style = Stroke(width = 0.9f))
+                        drawPath(scratchPath, color = CinnabarLight.copy(alpha = 0.22f), style = Stroke(width = 2.4f))
+                        drawPath(scratchPath, color = GoldLight.copy(alpha = 0.30f), style = Stroke(width = 0.9f))
                     }
                 }
                 "realm_qingqiu" -> {
@@ -300,7 +308,8 @@ internal fun ArenaSandboxCanvas(
                             val tipY = hCenter.y + sin(pAngle) * (hRad * 0.72f)
                             val leftA = pAngle - 0.28f
                             val rightA = pAngle + 0.28f
-                            val petalPath = Path().apply {
+                            scratchPath.apply {
+                                rewind()
                                 moveTo(hCenter.x, hCenter.y)
                                 quadraticTo(
                                     hCenter.x + cos(leftA) * (hRad * 0.46f),
@@ -316,8 +325,8 @@ internal fun ArenaSandboxCanvas(
                                 )
                                 close()
                             }
-                            drawPath(petalPath, color = JadeLight.copy(alpha = 0.28f))
-                            drawPath(petalPath, color = GoldLight.copy(alpha = 0.68f), style = Stroke(width = 1.1f))
+                            drawPath(scratchPath, color = JadeLight.copy(alpha = 0.28f))
+                            drawPath(scratchPath, color = GoldLight.copy(alpha = 0.68f), style = Stroke(width = 1.1f))
                         }
                         drawCircle(color = GoldLight, radius = hRad * 0.14f, center = hCenter)
                     }
@@ -386,7 +395,8 @@ internal fun ArenaSandboxCanvas(
                             val a1 = rot + arm * (PI.toFloat() / 4f)
                             val aMid = a1 + (if (state.gravityInverted) -0.45f else 0.45f)
                             val a2 = a1 + (if (state.gravityInverted) -0.95f else 0.95f)
-                            val spiralArm = Path().apply {
+                            scratchPath.apply {
+                                rewind()
                                 moveTo(hCenter.x + cos(a1) * hRad * 0.16f, hCenter.y + sin(a1) * hRad * 0.16f)
                                 quadraticTo(
                                     hCenter.x + cos(aMid) * hRad * 0.58f,
@@ -396,7 +406,7 @@ internal fun ArenaSandboxCanvas(
                                 )
                             }
                             drawPath(
-                                spiralArm,
+                                scratchPath,
                                 color = (if (arm % 2 == 0) GoldLight else vColor).copy(alpha = 0.62f),
                                 style = Stroke(width = 2.0f, cap = StrokeCap.Round)
                             )
@@ -428,7 +438,8 @@ internal fun ArenaSandboxCanvas(
                             center = hCenter
                         )
                         for (tri in 0..1) {
-                            val triPath = Path().apply {
+                            scratchPath.apply {
+                                rewind()
                                 for (v in 0..2) {
                                     val ang = animPhase * (if (tri == 0) 1.2f else -1.2f) + tri * (PI.toFloat() / 3f) + v * (2f * PI.toFloat() / 3f)
                                     val px = hCenter.x + cos(ang) * hRad * 0.78f
@@ -438,7 +449,7 @@ internal fun ArenaSandboxCanvas(
                                 close()
                             }
                             drawPath(
-                                triPath,
+                                scratchPath,
                                 color = if (tri == 0) GoldLight.copy(alpha = 0.80f) else ElementWood.copy(alpha = 0.75f),
                                 style = Stroke(width = 1.6f, join = StrokeJoin.Round)
                             )
@@ -470,7 +481,8 @@ internal fun ArenaSandboxCanvas(
                             radius = hRad * 1.2f,
                             center = hCenter
                         )
-                        val lightningPath = Path().apply {
+                        scratchPath.apply {
+                            rewind()
                             moveTo(leftNode.x, leftNode.y)
                             val segments = 8
                             for (seg in 1 until segments) {
@@ -481,8 +493,8 @@ internal fun ArenaSandboxCanvas(
                             }
                             lineTo(rightNode.x, rightNode.y)
                         }
-                        drawPath(lightningPath, color = ElementThunder.copy(alpha = 0.85f), style = Stroke(width = 3.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                        drawPath(lightningPath, color = GoldLight, style = Stroke(width = 1.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        drawPath(scratchPath, color = ElementThunder.copy(alpha = 0.85f), style = Stroke(width = 3.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        drawPath(scratchPath, color = GoldLight, style = Stroke(width = 1.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
                         drawCircle(color = GoldLight, radius = 5.5f, center = leftNode)
                         drawCircle(color = GoldLight, radius = 5.5f, center = rightNode)
                     }
@@ -532,7 +544,8 @@ internal fun ArenaSandboxCanvas(
 
                 val rotOffset = animPhase * 0.65f
                 for (sq in 0..1) {
-                    val squarePath = Path().apply {
+                    scratchPath.apply {
+                        rewind()
                         for (v in 0..3) {
                             val a = rotOffset + sq * (PI.toFloat() / 4f) + v * (PI.toFloat() / 2f)
                             val px = zCenter.x + cos(a) * (zRadius * 0.74f)
@@ -541,7 +554,7 @@ internal fun ArenaSandboxCanvas(
                         }
                         close()
                     }
-                    drawPath(squarePath, color = GoldLight.copy(alpha = 0.32f * lifeRatio), style = Stroke(width = 1.2f))
+                    drawPath(scratchPath, color = GoldLight.copy(alpha = 0.32f * lifeRatio), style = Stroke(width = 1.2f))
                 }
 
                 for (k in 0 until 12) {
@@ -586,7 +599,7 @@ internal fun ArenaSandboxCanvas(
                     center = bCenter,
                     style = Stroke(
                         width = 2.6f * alpha,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 6f), 0f)
+                        pathEffect = INK_BLOOM_DASH_EFFECT
                     )
                 )
                 for (d in 0 until 8) {
@@ -622,8 +635,8 @@ internal fun ArenaSandboxCanvas(
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), animPhase * 20f)
             )
 
-            // 5. Draw 3D Extruded Sacred Dragon-Carved Jade Pillars (Depth-Sorted Back-to-Front)
-            state.obstacles.sortedBy { it.y }.forEach { obs ->
+            // 5. Draw 3D Extruded Sacred Dragon-Carved Jade Pillars (Depth-Sorted Back-to-Front, cached per obstacle list)
+            sortedObstacles.forEach { obs ->
                 drawArena3DPillar(
                     worldX = obs.x,
                     worldY = obs.y,
@@ -723,15 +736,16 @@ internal fun ArenaSandboxCanvas(
                         val tail = Offset(pCenter.x - cos(pAngle) * pRad * 2.2f, pCenter.y - sin(pAngle) * pRad * 2.2f)
                         val perpX = -sin(pAngle)
                         val perpY = cos(pAngle)
-                        val swordPath = Path().apply {
+                        scratchPath.apply {
+                            rewind()
                             moveTo(tip.x, tip.y)
                             lineTo(pCenter.x + perpX * pRad * 0.65f, pCenter.y + perpY * pRad * 0.65f)
                             lineTo(tail.x, tail.y)
                             lineTo(pCenter.x - perpX * pRad * 0.65f, pCenter.y - perpY * pRad * 0.65f)
                             close()
                         }
-                        drawPath(swordPath, color = pColor.copy(alpha = 0.85f))
-                        drawPath(swordPath, color = GoldLight, style = Stroke(width = 1.6f, join = StrokeJoin.Round))
+                        drawPath(scratchPath, color = pColor.copy(alpha = 0.85f))
+                        drawPath(scratchPath, color = GoldLight, style = Stroke(width = 1.6f, join = StrokeJoin.Round))
                         drawLine(
                             color = GoldLight,
                             start = Offset(pCenter.x + perpX * pRad * 1.25f, pCenter.y + perpY * pRad * 1.25f),
@@ -775,14 +789,15 @@ internal fun ArenaSandboxCanvas(
                         val tip = Offset(pCenter.x + cos(pAngle) * pRad * 1.5f, pCenter.y + sin(pAngle) * pRad * 1.5f)
                         val leftWing = Offset(pCenter.x + cos(pAngle + 2.2f) * pRad * 1.2f, pCenter.y + sin(pAngle + 2.2f) * pRad * 1.2f)
                         val rightWing = Offset(pCenter.x + cos(pAngle - 2.2f) * pRad * 1.2f, pCenter.y + sin(pAngle - 2.2f) * pRad * 1.2f)
-                        val plume = Path().apply {
+                        scratchPath.apply {
+                            rewind()
                             moveTo(tip.x, tip.y)
                             lineTo(leftWing.x, leftWing.y)
                             quadraticTo(pCenter.x, pCenter.y, rightWing.x, rightWing.y)
                             close()
                         }
-                        drawPath(plume, color = pColor)
-                        drawPath(plume, color = GoldLight, style = Stroke(width = 1.4f, join = StrokeJoin.Round))
+                        drawPath(scratchPath, color = pColor)
+                        drawPath(scratchPath, color = GoldLight, style = Stroke(width = 1.4f, join = StrokeJoin.Round))
                     }
 
                     else -> {
@@ -803,94 +818,101 @@ internal fun ArenaSandboxCanvas(
                 }
             }
 
-            // 8. Depth-Sorted 3D Sculpted Spirit Figurines on the 3D Arena Floor
-            listOf(blue to JadePrimary, red to CinnabarTertiary)
-                .sortedBy { it.first.y }
-                .forEach { (fighter, sideColor) ->
-                    val groundProj = arenaWorldToScreen(fighter.x, fighter.y, 0f, size, perspectiveFactor, shakeOffset)
-                    val hoverAlt = (22f + sin(animPhase * 2f + fighter.x * 0.01f) * 4f) * (0.25f + 0.75f * perspectiveFactor)
-                    val bodyProj = arenaWorldToScreen(fighter.x, fighter.y, hoverAlt, size, perspectiveFactor, shakeOffset)
-                    val gPos = groundProj.pos
-                    val fPos = bodyProj.pos
-                    val radius = 23f * groundProj.depthScale
-                    val squashY = 1f - 0.42f * perspectiveFactor
-                    val isAscendedMutant = fighter.doctrine.generation >= 4
+            // 8. Depth-Sorted 3D Sculpted Spirit Figurines on the 3D Arena Floor (zero-allocation 2-fighter sort)
+            fun renderFighter(fighter: ArenaFighter, sideColor: Color) {
+                val groundProj = arenaWorldToScreen(fighter.x, fighter.y, 0f, size, perspectiveFactor, shakeOffset)
+                val hoverAlt = (22f + sin(animPhase * 2f + fighter.x * 0.01f) * 4f) * (0.25f + 0.75f * perspectiveFactor)
+                val bodyProj = arenaWorldToScreen(fighter.x, fighter.y, hoverAlt, size, perspectiveFactor, shakeOffset)
+                val gPos = groundProj.pos
+                val fPos = bodyProj.pos
+                val radius = 23f * groundProj.depthScale
+                val squashY = 1f - 0.42f * perspectiveFactor
+                val isAscendedMutant = fighter.doctrine.generation >= 4
 
-                    drawOval(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                InkBlack.copy(alpha = 0.80f),
-                                fighter.spirit.element.color.copy(alpha = 0.34f),
-                                Color.Transparent
-                            ),
-                            center = gPos,
-                            radius = radius * 1.65f
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            InkBlack.copy(alpha = 0.80f),
+                            fighter.spirit.element.color.copy(alpha = 0.34f),
+                            Color.Transparent
                         ),
-                        topLeft = Offset(gPos.x - radius * 1.5f, gPos.y - radius * 1.5f * squashY),
-                        size = Size(radius * 3.0f, radius * 3.0f * squashY)
-                    )
-                    drawOval(
-                        color = (if (isAscendedMutant) GoldLight else sideColor).copy(alpha = 0.72f),
-                        topLeft = Offset(gPos.x - (radius + 6f), gPos.y - (radius + 6f) * squashY),
-                        size = Size((radius + 6f) * 2f, (radius + 6f) * 2f * squashY),
-                        style = Stroke(width = 1.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 5f), animPhase * 22f))
-                    )
+                        center = gPos,
+                        radius = radius * 1.65f
+                    ),
+                    topLeft = Offset(gPos.x - radius * 1.5f, gPos.y - radius * 1.5f * squashY),
+                    size = Size(radius * 3.0f, radius * 3.0f * squashY)
+                )
+                drawOval(
+                    color = (if (isAscendedMutant) GoldLight else sideColor).copy(alpha = 0.72f),
+                    topLeft = Offset(gPos.x - (radius + 6f), gPos.y - (radius + 6f) * squashY),
+                    size = Size((radius + 6f) * 2f, (radius + 6f) * 2f * squashY),
+                    style = Stroke(width = 1.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 5f), animPhase * 22f))
+                )
 
-                    val pointerTip = Offset(gPos.x + cos(fighter.facingAngleRad) * (radius + 14f), gPos.y + sin(fighter.facingAngleRad) * (radius + 14f) * squashY)
-                    val pointerLeft = Offset(gPos.x + cos(fighter.facingAngleRad - 0.28f) * (radius + 3f), gPos.y + sin(fighter.facingAngleRad - 0.28f) * (radius + 3f) * squashY)
-                    val pointerRight = Offset(gPos.x + cos(fighter.facingAngleRad + 0.28f) * (radius + 3f), gPos.y + sin(fighter.facingAngleRad + 0.28f) * (radius + 3f) * squashY)
-                    val pointerPath = Path().apply {
-                        moveTo(pointerTip.x, pointerTip.y)
-                        lineTo(pointerLeft.x, pointerLeft.y)
-                        lineTo(pointerRight.x, pointerRight.y)
-                        close()
-                    }
-                    drawPath(pointerPath, color = GoldLight)
-                    drawPath(pointerPath, color = sideColor, style = Stroke(width = 1.1f))
-
-                    val fighterYaw = -(fighter.facingAngleRad - PI.toFloat() * 0.5f)
-                    val fighterCam = Camera3DState(
-                        yawRad = fighterYaw,
-                        pitchRad = 0.20f + 0.14f * perspectiveFactor,
-                        zoom = bodyProj.depthScale * 1.08f,
-                        fovDistance = 4.6f
-                    )
-                    drawSpiritFigurine3D(
-                        spirit = fighter.spirit,
-                        camera = fighterCam,
-                        viewportCenter = fPos,
-                        unitPixels = 28f,
-                        animPhase = animPhase,
-                        isMutated = isAscendedMutant,
-                        detailLevel = FigurineDetailLevel.ARENA_MINI,
-                        divineBitmaps = divineBitmaps
-                    )
-
-                    if (fighter.shield > 1f) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color.Transparent, GoldLight.copy(alpha = 0.28f), GoldLight.copy(alpha = 0.65f)),
-                                center = fPos,
-                                radius = radius + 12f
-                            ),
-                            radius = radius + 12f,
-                            center = fPos
-                        )
-                        drawCircle(color = GoldLight.copy(alpha = 0.72f), radius = radius + 12f, center = fPos, style = Stroke(width = 2.4f))
-                    }
-
-                    val barW = 50f * bodyProj.depthScale
-                    val hpBarH = 5.5f
-                    val mpBarH = 3.0f
-                    val hpTopLeft = Offset(fPos.x - barW / 2f, fPos.y - radius * 1.45f - 14f)
-                    val mpTopLeft = Offset(fPos.x - barW / 2f, fPos.y - radius * 1.45f - 7.5f)
-
-                    drawRect(color = InkBlack.copy(alpha = 0.88f), topLeft = hpTopLeft, size = Size(barW, hpBarH + mpBarH + 1.5f))
-                    val hpPct = (fighter.hp / fighter.maxHp).coerceIn(0f, 1f)
-                    drawRect(color = sideColor, topLeft = hpTopLeft, size = Size(barW * hpPct, hpBarH))
-                    val mpPct = (fighter.mana / 100f).coerceIn(0f, 1f)
-                    drawRect(color = GoldLight, topLeft = mpTopLeft, size = Size(barW * mpPct, mpBarH))
+                val pointerTip = Offset(gPos.x + cos(fighter.facingAngleRad) * (radius + 14f), gPos.y + sin(fighter.facingAngleRad) * (radius + 14f) * squashY)
+                val pointerLeft = Offset(gPos.x + cos(fighter.facingAngleRad - 0.28f) * (radius + 3f), gPos.y + sin(fighter.facingAngleRad - 0.28f) * (radius + 3f) * squashY)
+                val pointerRight = Offset(gPos.x + cos(fighter.facingAngleRad + 0.28f) * (radius + 3f), gPos.y + sin(fighter.facingAngleRad + 0.28f) * (radius + 3f) * squashY)
+                scratchPath.apply {
+                    rewind()
+                    moveTo(pointerTip.x, pointerTip.y)
+                    lineTo(pointerLeft.x, pointerLeft.y)
+                    lineTo(pointerRight.x, pointerRight.y)
+                    close()
                 }
+                drawPath(scratchPath, color = GoldLight)
+                drawPath(scratchPath, color = sideColor, style = Stroke(width = 1.1f))
+
+                val fighterYaw = -(fighter.facingAngleRad - PI.toFloat() * 0.5f)
+                val fighterCam = Camera3DState(
+                    yawRad = fighterYaw,
+                    pitchRad = 0.20f + 0.14f * perspectiveFactor,
+                    zoom = bodyProj.depthScale * 1.08f,
+                    fovDistance = 4.6f
+                )
+                drawSpiritFigurine3D(
+                    spirit = fighter.spirit,
+                    camera = fighterCam,
+                    viewportCenter = fPos,
+                    unitPixels = 28f,
+                    animPhase = animPhase,
+                    isMutated = isAscendedMutant,
+                    detailLevel = FigurineDetailLevel.ARENA_MINI,
+                    divineBitmaps = divineBitmaps
+                )
+
+                if (fighter.shield > 1f) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.Transparent, GoldLight.copy(alpha = 0.28f), GoldLight.copy(alpha = 0.65f)),
+                            center = fPos,
+                            radius = radius + 12f
+                        ),
+                        radius = radius + 12f,
+                        center = fPos
+                    )
+                    drawCircle(color = GoldLight.copy(alpha = 0.72f), radius = radius + 12f, center = fPos, style = Stroke(width = 2.4f))
+                }
+
+                val barW = 50f * bodyProj.depthScale
+                val hpBarH = 5.5f
+                val mpBarH = 3.0f
+                val hpTopLeft = Offset(fPos.x - barW / 2f, fPos.y - radius * 1.45f - 14f)
+                val mpTopLeft = Offset(fPos.x - barW / 2f, fPos.y - radius * 1.45f - 7.5f)
+
+                drawRect(color = InkBlack.copy(alpha = 0.88f), topLeft = hpTopLeft, size = Size(barW, hpBarH + mpBarH + 1.5f))
+                val hpPct = (fighter.hp / fighter.maxHp).coerceIn(0f, 1f)
+                drawRect(color = sideColor, topLeft = hpTopLeft, size = Size(barW * hpPct, hpBarH))
+                val mpPct = (fighter.mana / 100f).coerceIn(0f, 1f)
+                drawRect(color = GoldLight, topLeft = mpTopLeft, size = Size(barW * mpPct, mpBarH))
+            }
+
+            if (blue.y <= red.y) {
+                renderFighter(blue, JadePrimary)
+                renderFighter(red, CinnabarTertiary)
+            } else {
+                renderFighter(red, CinnabarTertiary)
+                renderFighter(blue, JadePrimary)
+            }
         }
 
         // Overlay Labels & Floating Combat Text

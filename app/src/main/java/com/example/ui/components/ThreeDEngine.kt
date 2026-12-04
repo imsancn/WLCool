@@ -128,6 +128,22 @@ fun blendColor(a: Color, b: Color, t: Float): Color {
     )
 }
 
+internal class ThreadLocalScratch<T : Any>(private val factory: () -> T) {
+    private val local = object : ThreadLocal<T>() {
+        override fun initialValue(): T = factory()
+    }
+
+    fun obtain(): T = local.get() ?: factory()
+}
+
+private const val PEDESTAL_SEGMENTS = 24
+private const val OCCLUDED_RING_STEPS = 40
+private val PEDESTAL_SCRATCH_PATH = ThreadLocalScratch { Path() }
+private val PEDESTAL_TOP_PTS = ThreadLocalScratch { Array(PEDESTAL_SEGMENTS) { ProjectedPoint3D(Offset.Zero, 0f, 1f) } }
+private val PEDESTAL_BOT_PTS = ThreadLocalScratch { Array(PEDESTAL_SEGMENTS) { ProjectedPoint3D(Offset.Zero, 0f, 1f) } }
+private val RING_SCRATCH_PATH = ThreadLocalScratch { Path() }
+private val RING_PTS = ThreadLocalScratch { Array(OCCLUDED_RING_STEPS + 1) { ProjectedPoint3D(Offset.Zero, 0f, 1f) } }
+
 /**
  * Draws a 3D Carved Rosewood & Jade Collectible Figurine Pedestal (紫檀描金玉雕手办底座)
  * beneath the spirit model, reacting smoothly to camera yaw/pitch/zoom.
@@ -142,16 +158,17 @@ fun DrawScope.drawCarvedFigurinePedestal3D(
     radius: Float = 0.76f,
     height: Float = 0.24f
 ) {
-    val segments = 24
-    val topPts = ArrayList<ProjectedPoint3D>(segments)
-    val botPts = ArrayList<ProjectedPoint3D>(segments)
+    val segments = PEDESTAL_SEGMENTS
+    val topPts = PEDESTAL_TOP_PTS.obtain()
+    val botPts = PEDESTAL_BOT_PTS.obtain()
+    val scratchPath = PEDESTAL_SCRATCH_PATH.obtain()
 
     for (i in 0 until segments) {
         val ang = (i.toFloat() / segments) * (2f * PI.toFloat())
         val wx = cos(ang) * radius
         val wz = sin(ang) * radius
-        topPts.add(projectPoint3D(Vec3(wx, baseY, wz), camera, viewportCenter, unitPixels))
-        botPts.add(projectPoint3D(Vec3(wx, baseY + height, wz), camera, viewportCenter, unitPixels))
+        topPts[i] = projectPoint3D(Vec3(wx, baseY, wz), camera, viewportCenter, unitPixels)
+        botPts[i] = projectPoint3D(Vec3(wx, baseY + height, wz), camera, viewportCenter, unitPixels)
     }
 
     val centerTop = projectPoint3D(Vec3(0f, baseY, 0f), camera, viewportCenter, unitPixels)
@@ -179,7 +196,8 @@ fun DrawScope.drawCarvedFigurinePedestal3D(
         val next = (i + 1) % segments
         val avgZ = (topPts[i].zCam + topPts[next].zCam) * 0.5f
         if (avgZ <= centerTop.zCam + 0.12f) {
-            val quad = Path().apply {
+            scratchPath.apply {
+                rewind()
                 moveTo(topPts[i].screenPos.x, topPts[i].screenPos.y)
                 lineTo(topPts[next].screenPos.x, topPts[next].screenPos.y)
                 lineTo(botPts[next].screenPos.x, botPts[next].screenPos.y)
@@ -192,7 +210,7 @@ fun DrawScope.drawCarvedFigurinePedestal3D(
                 Color(0xFF170D0A),
                 (lightFactor * 0.5f + 0.5f)
             )
-            drawPath(quad, color = wallShade)
+            drawPath(scratchPath, color = wallShade)
             if (i % 3 == 0) {
                 drawLine(
                     color = GoldSecondary.copy(alpha = 0.45f),
@@ -205,7 +223,8 @@ fun DrawScope.drawCarvedFigurinePedestal3D(
     }
 
     // Bottom gilded base trim
-    val botRingPath = Path().apply {
+    scratchPath.apply {
+        rewind()
         var started = false
         for (i in 0..segments) {
             val idx = i % segments
@@ -221,17 +240,19 @@ fun DrawScope.drawCarvedFigurinePedestal3D(
             }
         }
     }
-    drawPath(botRingPath, color = GoldDark.copy(alpha = 0.85f), style = Stroke(width = 2.0f, cap = StrokeCap.Round))
+    drawPath(scratchPath, color = GoldDark.copy(alpha = 0.85f), style = Stroke(width = 2.0f, cap = StrokeCap.Round))
 
     // 3. Top jade/lacquer turntable surface
-    val topPath = Path().apply {
-        topPts.forEachIndexed { idx, pt ->
+    scratchPath.apply {
+        rewind()
+        for (idx in 0 until segments) {
+            val pt = topPts[idx]
             if (idx == 0) moveTo(pt.screenPos.x, pt.screenPos.y) else lineTo(pt.screenPos.x, pt.screenPos.y)
         }
         close()
     }
     drawPath(
-        path = topPath,
+        path = scratchPath,
         brush = Brush.radialGradient(
             colors = listOf(
                 blendColor(InkCardElevated, accentColor, 0.30f),
@@ -243,13 +264,14 @@ fun DrawScope.drawCarvedFigurinePedestal3D(
         )
     )
     drawPath(
-        path = topPath,
+        path = scratchPath,
         color = GoldLight.copy(alpha = 0.86f),
         style = Stroke(width = 2.2f, join = StrokeJoin.Round)
     )
 
     // 4. Engraved rotating Bagua inner circle on pedestal deck
-    val innerPath = Path().apply {
+    scratchPath.apply {
+        rewind()
         for (i in 0 until segments) {
             val ang = (i.toFloat() / segments) * (2f * PI.toFloat()) + phase * 0.35f
             val pt = projectPoint3D(
@@ -263,7 +285,7 @@ fun DrawScope.drawCarvedFigurinePedestal3D(
         close()
     }
     drawPath(
-        path = innerPath,
+        path = scratchPath,
         color = accentColor.copy(alpha = 0.72f),
         style = Stroke(
             width = 1.5f,
@@ -307,13 +329,15 @@ fun DrawScope.draw3DOccludedRing(
     occlude: Boolean = true
 ) {
     val pivotZ = pivotZCam ?: projectPoint3D(centerWorld, camera, viewportCenter, unitPixels).zCam
-    val steps = 40
+    val steps = OCCLUDED_RING_STEPS
     val cxTilt = cos(tiltXRad)
     val sxTilt = sin(tiltXRad)
     val czTilt = cos(tiltZRad)
     val szTilt = sin(tiltZRad)
 
-    val pts = Array(steps + 1) { i ->
+    val pts = RING_PTS.obtain()
+    val scratchPath = RING_SCRATCH_PATH.obtain()
+    for (i in 0..steps) {
         val a = (i.toFloat() / steps) * (2f * PI.toFloat()) + spinRad
         val lx = cos(a) * radius
         val ly = 0f
@@ -323,7 +347,7 @@ fun DrawScope.draw3DOccludedRing(
         val z1 = ly * sxTilt + lz * cxTilt
         val x2 = lx * czTilt - y1 * szTilt
         val y2 = lx * szTilt + y1 * czTilt
-        projectPoint3D(
+        pts[i] = projectPoint3D(
             Vec3(centerWorld.x + x2, centerWorld.y + y2, centerWorld.z + z1),
             camera,
             viewportCenter,
@@ -334,14 +358,16 @@ fun DrawScope.draw3DOccludedRing(
     val effect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(12f, 6f), spinRad * 26f) else null
 
     if (!occlude) {
-        val fullPath = Path().apply {
-            pts.forEachIndexed { idx, pt ->
+        scratchPath.apply {
+            rewind()
+            for (idx in 0..steps) {
+                val pt = pts[idx]
                 if (idx == 0) moveTo(pt.screenPos.x, pt.screenPos.y) else lineTo(pt.screenPos.x, pt.screenPos.y)
             }
             close()
         }
         drawPath(
-            path = fullPath,
+            path = scratchPath,
             color = color,
             style = Stroke(width = strokeWidth, cap = StrokeCap.Round, pathEffect = effect)
         )
@@ -349,40 +375,35 @@ fun DrawScope.draw3DOccludedRing(
     }
 
     val depthAlpha = if (drawBackHalf) 0.58f else 0.96f
-    var segPath: Path? = null
+    val segStroke = Stroke(width = strokeWidth * (if (drawBackHalf) 0.85f else 1.15f), cap = StrokeCap.Round, pathEffect = effect)
+    val segColor = color.copy(alpha = color.alpha * depthAlpha)
+    var hasActiveSeg = false
     for (i in 0..steps) {
         val pt = pts[i]
         val isBack = pt.zCam > pivotZ
         val shouldInclude = if (drawBackHalf) isBack else !isBack
         if (shouldInclude) {
-            if (segPath == null) {
-                segPath = Path().apply { moveTo(pt.screenPos.x, pt.screenPos.y) }
+            if (!hasActiveSeg) {
+                scratchPath.rewind()
+                scratchPath.moveTo(pt.screenPos.x, pt.screenPos.y)
+                hasActiveSeg = true
             } else {
-                segPath.lineTo(pt.screenPos.x, pt.screenPos.y)
+                scratchPath.lineTo(pt.screenPos.x, pt.screenPos.y)
             }
-        } else {
-            segPath?.let {
-                drawPath(
-                    path = it,
-                    color = color.copy(alpha = color.alpha * depthAlpha),
-                    style = Stroke(width = strokeWidth * (if (drawBackHalf) 0.85f else 1.15f), cap = StrokeCap.Round, pathEffect = effect)
-                )
-            }
-            segPath = null
+        } else if (hasActiveSeg) {
+            drawPath(path = scratchPath, color = segColor, style = segStroke)
+            hasActiveSeg = false
         }
     }
-    segPath?.let {
-        drawPath(
-            path = it,
-            color = color.copy(alpha = color.alpha * depthAlpha),
-            style = Stroke(width = strokeWidth * (if (drawBackHalf) 0.85f else 1.15f), cap = StrokeCap.Round, pathEffect = effect)
-        )
+    if (hasActiveSeg) {
+        drawPath(path = scratchPath, color = segColor, style = segStroke)
     }
 }
 
 /**
  * Interactive 3D Tilt-Parallax & Specular Foil Card Wrapper for Bestiary & MyCollection Cards.
- * Only animates tilt while pressed (eliminating idle 60fps spring retargeting across LazyColumn items).
+ * Defers pointer-drag tilt & glare coordinates strictly into [graphicsLayer] and [drawWithContent]
+ * so dragging across cards triggers 0 recompositions and 0 spring restarts per move event.
  */
 @Composable
 fun Card3DTiltParallaxContainer(
@@ -392,23 +413,18 @@ fun Card3DTiltParallaxContainer(
     ambientPhase: Float = 0f,
     content: @Composable BoxScope.() -> Unit
 ) {
-    var targetTiltX by remember { mutableFloatStateOf(0f) }
-    var targetTiltY by remember { mutableFloatStateOf(0f) }
-    var pointerNormX by remember { mutableFloatStateOf(0.5f) }
-    var pointerNormY by remember { mutableFloatStateOf(0.5f) }
+    val targetTiltXState = remember { mutableFloatStateOf(0f) }
+    val targetTiltYState = remember { mutableFloatStateOf(0f) }
+    val pointerNormXState = remember { mutableFloatStateOf(0.5f) }
+    val pointerNormYState = remember { mutableFloatStateOf(0.5f) }
     var isPressed by remember { mutableStateOf(false) }
 
-    val animTiltX by animateFloatAsState(
-        targetValue = if (isPressed) targetTiltX else 0f,
+    val pressWeightState = animateFloatAsState(
+        targetValue = if (isPressed) 1f else 0f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "card_tilt_x"
+        label = "card_tilt_weight"
     )
-    val animTiltY by animateFloatAsState(
-        targetValue = if (isPressed) targetTiltY else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "card_tilt_y"
-    )
-    val animScale by animateFloatAsState(
+    val animScaleState = animateFloatAsState(
         targetValue = if (isPressed) 0.985f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
         label = "card_press_scale"
@@ -416,47 +432,54 @@ fun Card3DTiltParallaxContainer(
 
     Box(
         modifier = modifier
-            .pointerInput(Unit) {
+            .pointerInput(maxTiltDegrees) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    isPressed = true
                     val w = size.width.coerceAtLeast(1).toFloat()
                     val h = size.height.coerceAtLeast(1).toFloat()
-                    pointerNormX = (down.position.x / w).coerceIn(0f, 1f)
-                    pointerNormY = (down.position.y / h).coerceIn(0f, 1f)
-                    targetTiltY = (pointerNormX - 0.5f) * 2f * maxTiltDegrees
-                    targetTiltX = -(pointerNormY - 0.5f) * 2f * maxTiltDegrees
+                    val nx0 = (down.position.x / w).coerceIn(0f, 1f)
+                    val ny0 = (down.position.y / h).coerceIn(0f, 1f)
+                    pointerNormXState.floatValue = nx0
+                    pointerNormYState.floatValue = ny0
+                    targetTiltYState.floatValue = (nx0 - 0.5f) * 2f * maxTiltDegrees
+                    targetTiltXState.floatValue = -(ny0 - 0.5f) * 2f * maxTiltDegrees
+                    isPressed = true
 
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val active = event.changes.firstOrNull { it.pressed }
                         if (active != null) {
-                            pointerNormX = (active.position.x / w).coerceIn(0f, 1f)
-                            pointerNormY = (active.position.y / h).coerceIn(0f, 1f)
-                            targetTiltY = (pointerNormX - 0.5f) * 2f * maxTiltDegrees
-                            targetTiltX = -(pointerNormY - 0.5f) * 2f * maxTiltDegrees
+                            val nx = (active.position.x / w).coerceIn(0f, 1f)
+                            val ny = (active.position.y / h).coerceIn(0f, 1f)
+                            pointerNormXState.floatValue = nx
+                            pointerNormYState.floatValue = ny
+                            targetTiltYState.floatValue = (nx - 0.5f) * 2f * maxTiltDegrees
+                            targetTiltXState.floatValue = -(ny - 0.5f) * 2f * maxTiltDegrees
                         } else {
                             break
                         }
                     }
                     isPressed = false
-                    targetTiltX = 0f
-                    targetTiltY = 0f
                 }
             }
             .graphicsLayer {
-                rotationX = animTiltX
-                rotationY = animTiltY
-                scaleX = animScale
-                scaleY = animScale
+                val w = pressWeightState.value
+                val s = animScaleState.value
+                rotationX = targetTiltXState.floatValue * w
+                rotationY = targetTiltYState.floatValue * w
+                scaleX = s
+                scaleY = s
                 cameraDistance = 14f * density
             }
             .drawWithContent {
                 drawContent()
-                val sheenAlpha = if (isPressed) 0.24f else 0.06f
+                val w = pressWeightState.value
+                val sheenAlpha = 0.06f + 0.18f * w
+                val ambientX = 0.5f + 0.28f * cos(ambientPhase)
+                val ambientY = 0.45f + 0.18f * sin(ambientPhase)
                 val glareCenter = Offset(
-                    x = size.width * (if (isPressed) pointerNormX else (0.5f + 0.28f * cos(ambientPhase))),
-                    y = size.height * (if (isPressed) pointerNormY else (0.45f + 0.18f * sin(ambientPhase)))
+                    x = size.width * (ambientX + (pointerNormXState.floatValue - ambientX) * w),
+                    y = size.height * (ambientY + (pointerNormYState.floatValue - ambientY) * w)
                 )
                 drawRect(
                     brush = Brush.radialGradient(

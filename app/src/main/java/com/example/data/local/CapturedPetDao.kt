@@ -88,6 +88,9 @@ interface CapturedPetDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertDoctrine(doctrine: AgentDoctrineEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDoctrines(doctrines: List<AgentDoctrineEntity>)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertDoctrinesIfAbsent(doctrines: List<AgentDoctrineEntity>)
 
@@ -99,4 +102,25 @@ interface CapturedPetDao {
 
     @Query("DELETE FROM autonomous_logs WHERE id NOT IN (SELECT id FROM autonomous_logs ORDER BY timestamp DESC LIMIT 100)")
     suspend fun pruneOldLogs()
+
+    /**
+     * Commits periodic AI evolution updates (batch doctrine upserts, optional 5-slot formation
+     * replacement, and pruned autonomous log entry) in a single SQLite transaction so Room
+     * emits one atomic invalidation instead of up to 8 sequential writes.
+     */
+    @Transaction
+    suspend fun applyPeriodicEvolutionAtomic(
+        updatedDoctrines: List<AgentDoctrineEntity>,
+        recommendedFormationPetIds: List<Long>?,
+        log: AutonomousLogEntity
+    ) {
+        if (updatedDoctrines.isNotEmpty()) {
+            upsertDoctrines(updatedDoctrines)
+        }
+        if (recommendedFormationPetIds != null) {
+            replaceFormationLineup(recommendedFormationPetIds)
+        }
+        insertAutonomousLog(log)
+        pruneOldLogs()
+    }
 }

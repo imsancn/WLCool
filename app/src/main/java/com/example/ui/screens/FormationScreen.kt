@@ -19,12 +19,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.CapturedPetEntity
+import com.example.data.local.DefaultSpiritsData
 import com.example.data.model.SpiritPet
 import com.example.ui.components.ElementBadge
 import com.example.ui.components.Formation3DCompassStage
@@ -43,24 +45,18 @@ fun FormationScreen(
 ) {
     val formationPets by viewModel.formationPets.collectAsStateWithLifecycle()
     val allCaptured by viewModel.capturedPets.collectAsStateWithLifecycle()
-    val allSpirits = viewModel.allSpirits
     val slotSelecting by viewModel.activeFormationSlotToAssign.collectAsStateWithLifecycle()
     val synergySummary by viewModel.formationSynergy.collectAsStateWithLifecycle()
     val autopilotStats by viewModel.autopilotStats.collectAsStateWithLifecycle()
 
-    // Map formation slot 1..5 to (CapturedPet, SpiritPet)
-    val slotMap = remember(formationPets, allSpirits) {
+    // Map formation slot 1..5 to (CapturedPet, SpiritPet) in O(1) per slot
+    val slotMap = remember(formationPets) {
+        val bySlot = formationPets.associateBy { it.formationSlot }
         val map = mutableMapOf<Int, Pair<CapturedPetEntity, SpiritPet>?>()
         for (i in 1..5) {
-            val pet = formationPets.find { it.formationSlot == i }
-            if (pet != null) {
-                val spirit = allSpirits.find { it.id == pet.spiritId }
-                if (spirit != null) {
-                    map[i] = Pair(pet, spirit)
-                } else map[i] = null
-            } else {
-                map[i] = null
-            }
+            val pet = bySlot[i]
+            val spirit = pet?.let { DefaultSpiritsData.spiritById[it.spiritId] }
+            map[i] = if (pet != null && spirit != null) Pair(pet, spirit) else null
         }
         map
     }
@@ -254,7 +250,7 @@ fun FormationScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("formation_slot_$slotIndex")
-                            .clickable { viewModel.openFormationSlotSelector(slotIndex) },
+                            .clickable(role = Role.Button) { viewModel.openFormationSlotSelector(slotIndex) },
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (pair != null) InkCard else InkSurfaceVariant
@@ -345,8 +341,10 @@ fun FormationScreen(
 
     // Modal Sheet to pick a pet for selected slot
     slotSelecting?.let { targetSlot ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { viewModel.closeFormationSlotSelector() },
+            sheetState = sheetState,
             containerColor = InkSurface
         ) {
             Column(
@@ -376,13 +374,14 @@ fun FormationScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(allCaptured, key = { it.id }) { pet ->
-                            val spirit = allSpirits.find { it.id == pet.spiritId }
+                            val spirit = DefaultSpiritsData.spiritById[pet.spiritId]
                             if (spirit != null) {
                                 val isAlreadyInFormation = pet.formationSlot > 0
                                 Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .testTag("formation_picker_pet_${pet.id}")
+                                        .clickable(role = Role.Button) {
                                             viewModel.assignPetToFormation(pet.id, targetSlot)
                                         },
                                     shape = RoundedCornerShape(10.dp),

@@ -48,17 +48,29 @@ class WanlingRepositoryTest {
     }
 
     @Test
-    fun `enrollGuaranteedPet is 100 percent deterministic`() = runTest {
-        val yinglong = DefaultSpiritsData.spirits.first { it.id == "yinglong" }
+    fun `enrollGuaranteedPet is 100 percent deterministic and preserves mutation variant identity`() = runTest {
+        val yinglong = DefaultSpiritsData.spiritById.getValue("yinglong")
         repeat(10) { idx ->
             val pet = repo.enrollGuaranteedPet(yinglong, potentialIV = 90 + (idx % 10))
             assertTrue(pet.id > 0L)
         }
         assertEquals(10, repo.getCapturedPetCount())
+
+        val zhuque = DefaultSpiritsData.spiritById.getValue("zhuque")
+        val mutatedPet = repo.enrollGuaranteedPet(
+            spirit = zhuque,
+            potentialIV = 84,
+            notes = "普通记录",
+            isMutated = true
+        )
+        assertEquals(zhuque.mutationVariantName, mutatedPet.customNickname)
+        assertTrue(mutatedPet.isFavorite)
+        assertTrue("Mutated pet must evaluate isMutatedVariant=true even below 92 IV", mutatedPet.isMutatedVariant)
     }
 
     @Test
-    fun `atomic formation slot assignment clears prior occupant and respects applyFormationUpdates flag`() = runTest {
+    fun `atomic formation slot assignment clears prior occupant and periodic evolution commits doctrines formation and logs atomically`() = runTest {
+        repo.ensureDoctrinesInitialized()
         val spirits = DefaultSpiritsData.spirits.take(6)
         val enrolled = spirits.map { repo.enrollGuaranteedPet(it, potentialIV = 88) }
 
@@ -81,7 +93,7 @@ class WanlingRepositoryTest {
             durationSeconds = 18,
             averageDistance = 240f
         )
-        repo.executePeriodicStrategyEvolution(
+        val resLocked = repo.executePeriodicStrategyEvolution(
             cycleNumber = 1,
             recentMatches = listOf(telemetry),
             capturedEntities = repo.capturedPets.first(),
@@ -92,9 +104,10 @@ class WanlingRepositoryTest {
         val afterLocked = repo.formationPets.first()
         assertEquals(1, afterLocked.size)
         assertEquals(enrolled[1].id, afterLocked.first().id)
+        assertTrue("Doctrines must evolve even when formation is locked", resLocked.skillAdjustments.isNotEmpty())
 
-        // With applyFormationUpdates = true, periodic evolution fills 5 slots atomically
-        repo.executePeriodicStrategyEvolution(
+        // With applyFormationUpdates = true, periodic evolution fills 5 slots, advances doctrine generation, and logs event atomically
+        val resAuto = repo.executePeriodicStrategyEvolution(
             cycleNumber = 2,
             recentMatches = listOf(telemetry),
             capturedEntities = repo.capturedPets.first(),
@@ -105,6 +118,16 @@ class WanlingRepositoryTest {
         val afterAuto = repo.formationPets.first()
         assertEquals(5, afterAuto.size)
         assertEquals(setOf(1, 2, 3, 4, 5), afterAuto.map { it.formationSlot }.toSet())
+
+        val updatedDoctrineMap = repo.allDoctrines.first().associateBy { it.spiritId }
+        resAuto.skillAdjustments.forEach { adj ->
+            val persisted = updatedDoctrineMap[adj.spiritId]
+            assertNotNull(persisted)
+            assertTrue("Doctrine generation must increment", persisted!!.generation >= 2)
+            assertEquals(adj.newSkillBurstBias, persisted.skillBurstBias, 0.001f)
+        }
+        val logs = repo.autonomousLogs.first()
+        assertTrue(logs.any { it.category == "天罡布阵" && it.title.contains("#2") })
     }
 
     @Test

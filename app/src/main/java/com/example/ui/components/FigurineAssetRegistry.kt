@@ -202,24 +202,23 @@ fun mutatedFigurineColorFilter(spiritId: String): ColorFilter {
     return mutatedColorFilterCache[spiritId] ?: defaultMutatedColorFilter
 }
 
+private val CLIP_SCRATCH_PATH = ThreadLocalScratch { Path() }
+
 /**
  * Hardware-accelerated 3D Museum Studio Figurine Showcase Composable for the 5 flagship Divine Beasts.
- * Features:
- * - Seamless radial studio feather masking (`CompositingStrategy.Offscreen` + `BlendMode.DstIn`) so the
- *   pure obsidian studio background melts organically into the 3D showcase stage with 100% contrast preserved.
- * - Real 3D perspective tilt (`rotationY`, `rotationX`, `cameraDistance`) & parallax shift.
- * - Live dynamic museum spotlight rim-light sweep responding to drag tilt & showcase phase.
+ * Reads animated transform & spotlight state strictly inside [graphicsLayer] and [drawWithContent]
+ * so continuous 60fps showcase motion causes 0 recompositions.
  */
 @Composable
 fun StudioMuseumFigurineComposable(
     @DrawableRes drawableRes: Int,
     spirit: SpiritPet,
     isMutated: Boolean,
-    tiltYawDeg: Float,
-    tiltPitchDeg: Float,
-    zoomScale: Float,
-    hoverOffsetYPx: Float,
-    spotlightPhase: Float,
+    tiltYawProvider: () -> Float,
+    tiltPitchProvider: () -> Float,
+    zoomScaleProvider: () -> Float,
+    hoverOffsetYProvider: () -> Float,
+    spotlightPhaseProvider: () -> Float,
     spotlightEnabled: Boolean,
     modifier: Modifier = Modifier,
     isCompactPortrait: Boolean = false
@@ -232,6 +231,10 @@ fun StudioMuseumFigurineComposable(
     Box(
         modifier = modifier
             .graphicsLayer {
+                val tiltYawDeg = tiltYawProvider()
+                val tiltPitchDeg = tiltPitchProvider()
+                val zoomScale = zoomScaleProvider()
+                val hoverOffsetYPx = hoverOffsetYProvider()
                 rotationY = tiltYawDeg
                 rotationX = tiltPitchDeg
                 scaleX = zoomScale
@@ -246,6 +249,9 @@ fun StudioMuseumFigurineComposable(
 
                 // 1. Dynamic Museum Studio Spotlight Rim-Light Sweep (动态棚拍追光)
                 if (spotlightEnabled) {
+                    val tiltYawDeg = tiltYawProvider()
+                    val tiltPitchDeg = tiltPitchProvider()
+                    val spotlightPhase = spotlightPhaseProvider()
                     val normYaw = (tiltYawDeg / 26f).coerceIn(-1f, 1f)
                     val normPitch = (tiltPitchDeg / 18f).coerceIn(-1f, 1f)
                     val sweepX = size.width * (0.5f + normYaw * 0.36f + cos(spotlightPhase) * 0.16f)
@@ -311,6 +317,38 @@ fun StudioMuseumFigurineComposable(
 }
 
 /**
+ * Value-parameter overload of [StudioMuseumFigurineComposable] retained for direct callers.
+ */
+@Composable
+fun StudioMuseumFigurineComposable(
+    @DrawableRes drawableRes: Int,
+    spirit: SpiritPet,
+    isMutated: Boolean,
+    tiltYawDeg: Float,
+    tiltPitchDeg: Float,
+    zoomScale: Float,
+    hoverOffsetYPx: Float,
+    spotlightPhase: Float,
+    spotlightEnabled: Boolean,
+    modifier: Modifier = Modifier,
+    isCompactPortrait: Boolean = false
+) {
+    StudioMuseumFigurineComposable(
+        drawableRes = drawableRes,
+        spirit = spirit,
+        isMutated = isMutated,
+        tiltYawProvider = { tiltYawDeg },
+        tiltPitchProvider = { tiltPitchDeg },
+        zoomScaleProvider = { zoomScale },
+        hoverOffsetYProvider = { hoverOffsetYPx },
+        spotlightPhaseProvider = { spotlightPhase },
+        spotlightEnabled = spotlightEnabled,
+        modifier = modifier,
+        isCompactPortrait = isCompactPortrait
+    )
+}
+
+/**
  * Draws an ultra-HD Divine Beast collectible figurine inside a pure Compose DrawScope Canvas
  * (used in Taixu 3D Arena, Formation 3D Lotus Stage, and fallback Canvas calls)
  * as a sculpted obsidian-and-gold luxury figurine medallion with live studio rim lighting!
@@ -359,8 +397,9 @@ fun DrawScope.drawStudioFigurineBitmapInCanvas(
         )
     }
 
-    // 3. Circular-Clipped Ultra-HD Studio Figurine Bitmap
-    val clipCircle = Path().apply {
+    // 3. Circular-Clipped Ultra-HD Studio Figurine Bitmap (reusing ThreadLocalScratch path)
+    val clipCircle = CLIP_SCRATCH_PATH.obtain().apply {
+        rewind()
         addOval(Rect(center = center, radius = safeR))
     }
     clipPath(clipCircle) {

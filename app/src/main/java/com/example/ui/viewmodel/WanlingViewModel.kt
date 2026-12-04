@@ -2,6 +2,7 @@ package com.example.ui.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.*
 import com.example.data.model.*
@@ -16,7 +17,25 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-class WanlingViewModel(application: Application) : AndroidViewModel(application) {
+class WanlingViewModel(
+    application: Application,
+    private val savedStateHandle: SavedStateHandle
+) : AndroidViewModel(application) {
+
+    constructor(application: Application) : this(application, SavedStateHandle())
+
+    companion object {
+        private const val KEY_CURRENT_TAB = "wanling_current_tab"
+        private const val KEY_SEARCH_QUERY = "wanling_search_query"
+        private const val KEY_ELEMENT_FILTER = "wanling_element_filter"
+        private const val KEY_RARITY_FILTER = "wanling_rarity_filter"
+        private const val KEY_SHOW_ONLY_CAPTURED = "wanling_show_only_captured"
+        private const val KEY_SELECTED_REALM_ID = "wanling_selected_realm_id"
+        private const val KEY_BREEDING_PARENT_A = "wanling_breeding_parent_a"
+        private const val KEY_BREEDING_PARENT_B = "wanling_breeding_parent_b"
+        private const val KEY_SELECTED_ELIXIR = "wanling_selected_elixir"
+        private const val KEY_ACTIVE_FORMATION_SLOT = "wanling_active_formation_slot"
+    }
 
     private val database: WanlingDatabase = WanlingDatabase.getDatabase(application)
     private val repository: WanlingRepository = WanlingRepository(database.capturedPetDao())
@@ -35,11 +54,15 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
     val expeditions: List<ExpeditionQuest> = repository.expeditions
     val firebaseAiNotice: String = repository.aiRepository.requiresFirebaseNotice
 
+    private val initialTab: Int = (savedStateHandle.get<Int>(KEY_CURRENT_TAB) ?: 0).coerceIn(0, 5)
+
     // Lifecycle & Visibility gates (pauses high-frequency arena physics when off-tab or backgrounded)
     private val _isAppForeground = MutableStateFlow(true)
-    private val _isArenaVisible = MutableStateFlow(true)
+    private val _isArenaVisible = MutableStateFlow(initialTab == 0)
 
-    private val _selectedRealmId = MutableStateFlow<String?>(null) // null = 每场随机轮换山海秘境
+    private val _selectedRealmId = MutableStateFlow<String?>(
+        savedStateHandle.get<String>(KEY_SELECTED_REALM_ID)
+    ) // null = 每场随机轮换山海秘境
     val selectedRealmId: StateFlow<String?> = _selectedRealmId.asStateFlow()
 
     // 1. 「元神附体」手动微操模式状态
@@ -83,7 +106,7 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
     val formationSynergy: StateFlow<FormationSynergySummary> = formationPets.map { pets ->
-        val spirits = pets.mapNotNull { pet -> allSpirits.find { it.id == pet.spiritId } }
+        val spirits = pets.mapNotNull { pet -> DefaultSpiritsData.spiritById[pet.spiritId] }
         computeFormationSynergySummary(spirits)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FormationSynergySummary())
 
@@ -106,33 +129,49 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
     private val recentMatchesBuffer = mutableListOf<MatchTelemetry>()
     private var periodicCycleCounter = 0
 
-    // Navigation & UI States
-    private val _currentTab = MutableStateFlow(0)
+    // Navigation & UI States (backed by SavedStateHandle for process-death survival)
+    private val _currentTab = MutableStateFlow(initialTab)
     val currentTab: StateFlow<Int> = _currentTab.asStateFlow()
 
-    private val _searchQuery = MutableStateFlow("")
+    private val _searchQuery = MutableStateFlow(savedStateHandle.get<String>(KEY_SEARCH_QUERY) ?: "")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _selectedElementFilter = MutableStateFlow<SpiritElement?>(null)
+    private val _selectedElementFilter = MutableStateFlow(
+        savedStateHandle.get<String>(KEY_ELEMENT_FILTER)?.let { name ->
+            SpiritElement.entries.find { it.name == name }
+        }
+    )
     val selectedElementFilter: StateFlow<SpiritElement?> = _selectedElementFilter.asStateFlow()
 
-    private val _selectedRarityFilter = MutableStateFlow<SpiritRarity?>(null)
+    private val _selectedRarityFilter = MutableStateFlow(
+        savedStateHandle.get<String>(KEY_RARITY_FILTER)?.let { name ->
+            SpiritRarity.entries.find { it.name == name }
+        }
+    )
     val selectedRarityFilter: StateFlow<SpiritRarity?> = _selectedRarityFilter.asStateFlow()
 
-    private val _showOnlyCaptured = MutableStateFlow(false)
+    private val _showOnlyCaptured = MutableStateFlow(
+        savedStateHandle.get<Boolean>(KEY_SHOW_ONLY_CAPTURED) ?: false
+    )
     val showOnlyCaptured: StateFlow<Boolean> = _showOnlyCaptured.asStateFlow()
 
     private val _selectedSpiritDetail = MutableStateFlow<SpiritPet?>(null)
     val selectedSpiritDetail: StateFlow<SpiritPet?> = _selectedSpiritDetail.asStateFlow()
 
-    // Breeding State (manual-only; background autopilot never overwrites user selection)
-    private val _breedingParentA = MutableStateFlow<SpiritPet?>(null)
+    // Breeding State (manual-only; persisted in SavedStateHandle; autopilot never overwrites user selection)
+    private val _breedingParentA = MutableStateFlow<SpiritPet?>(
+        savedStateHandle.get<String>(KEY_BREEDING_PARENT_A)?.let { DefaultSpiritsData.spiritById[it] }
+    )
     val breedingParentA: StateFlow<SpiritPet?> = _breedingParentA.asStateFlow()
 
-    private val _breedingParentB = MutableStateFlow<SpiritPet?>(null)
+    private val _breedingParentB = MutableStateFlow<SpiritPet?>(
+        savedStateHandle.get<String>(KEY_BREEDING_PARENT_B)?.let { DefaultSpiritsData.spiritById[it] }
+    )
     val breedingParentB: StateFlow<SpiritPet?> = _breedingParentB.asStateFlow()
 
-    private val _selectedElixir = MutableStateFlow("帝流浆")
+    private val _selectedElixir = MutableStateFlow(
+        savedStateHandle.get<String>(KEY_SELECTED_ELIXIR) ?: "帝流浆"
+    )
     val selectedElixir: StateFlow<String> = _selectedElixir.asStateFlow()
 
     private val _breedingOutcome = MutableStateFlow<BreedingOutcome?>(null)
@@ -142,7 +181,9 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
     val isBreedingInProgress: StateFlow<Boolean> = _isBreedingInProgress.asStateFlow()
 
     // Formation Slot assignment popup
-    private val _activeFormationSlotToAssign = MutableStateFlow<Int?>(null)
+    private val _activeFormationSlotToAssign = MutableStateFlow<Int?>(
+        savedStateHandle.get<Int>(KEY_ACTIVE_FORMATION_SLOT)
+    )
     val activeFormationSlotToAssign: StateFlow<Int?> = _activeFormationSlotToAssign.asStateFlow()
 
     // User Spirit Stones & Subsidy Cooldown
@@ -301,7 +342,7 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
         val starterIds = listOf("yinglong", "zhuque", "baihu", "qingluan", "chiyanhu")
         val enrolledIds = mutableListOf<Long>()
         starterIds.forEach { id ->
-            val spirit = repository.allSpirits.find { it.id == id } ?: return@forEach
+            val spirit = DefaultSpiritsData.spiritById[id] ?: return@forEach
             val pet = repository.enrollGuaranteedPet(
                 spirit = spirit,
                 potentialIV = 86 + (enrolledIds.size * 2).coerceAtMost(12),
@@ -500,11 +541,12 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectBattlefieldRealm(realmId: String?) {
         _selectedRealmId.value = realmId
+        savedStateHandle[KEY_SELECTED_REALM_ID] = realmId
         viewModelScope.launch {
             arenaMutationMutex.withLock {
                 val current = _arenaState.value ?: return@withLock
                 val chosenRealm = if (realmId != null) {
-                    battlefieldRealms.find { it.id == realmId } ?: battlefieldRealms.first()
+                    DefaultSpiritsData.realmById[realmId] ?: battlefieldRealms.first()
                 } else {
                     battlefieldRealms.filter { it.id != current.battlefieldRealm.id }.randomOrNull() ?: battlefieldRealms.first()
                 }
@@ -760,6 +802,7 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
     fun startWorldBossRaid(boss: ShanHaiWorldBoss) {
         _activeWorldBoss.value = boss
         _selectedRealmId.value = boss.preferredRealmId
+        savedStateHandle[KEY_SELECTED_REALM_ID] = boss.preferredRealmId
         viewModelScope.launch {
             refundPendingDivinationStakeIfAny()
             startNewArenaDuel(preferredBlueSpirit = _arenaState.value?.fighterBlue?.spirit, overrideBoss = boss)
@@ -782,7 +825,7 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
     ) {
         val spirits = repository.allSpirits
         val blueSpirit = preferredBlueSpirit
-            ?: requestedChallengerSpiritId?.let { id -> spirits.find { it.id == id } }
+            ?: requestedChallengerSpiritId?.let { id -> DefaultSpiritsData.spiritById[id] }
             ?: spirits.random()
         requestedChallengerSpiritId = null
 
@@ -794,11 +837,11 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
         val redDoc = repository.getOrCreateDoctrine(redSpirit, persist = overrideBoss == null)
 
         val blueRelicId = _equippedRelicBySpirit.value[blueSpirit.id]
-        val blueRelic = ancientRelics.find { it.id == blueRelicId }
+        val blueRelic = blueRelicId?.let { DefaultSpiritsData.relicById[it] }
         val blueRelicLv = blueRelicId?.let { _unlockedRelics.value[it] ?: 1 } ?: 1
 
         val redRelic = if (overrideBoss != null) {
-            ancientRelics.find { it.id == overrideBoss.rewardRelicId }
+            DefaultSpiritsData.relicById[overrideBoss.rewardRelicId]
         } else {
             ancientRelics.random()
         }
@@ -808,13 +851,13 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
         val previousEvolution = _arenaState.value?.lastEvolutionResult
         val lockedRealmId = overrideBoss?.preferredRealmId ?: _selectedRealmId.value
         val chosenRealm = if (lockedRealmId != null) {
-            battlefieldRealms.find { it.id == lockedRealmId } ?: battlefieldRealms.first()
+            DefaultSpiritsData.realmById[lockedRealmId] ?: battlefieldRealms.first()
         } else {
             battlefieldRealms[(matchNum - 1) % battlefieldRealms.size]
         }
 
         val currentFormationSpirits = repository.formationPets.first()
-            .mapNotNull { pet -> spirits.find { it.id == pet.spiritId } }
+            .mapNotNull { pet -> DefaultSpiritsData.spiritById[pet.spiritId] }
         val synergySummary = computeFormationSynergySummary(currentFormationSpirits)
 
         val bundle = arenaEngine.createNewMatch(
@@ -944,7 +987,7 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
             val nextRelicLv = (curRelicLv + 1).coerceAtMost(10)
             _unlockedRelics.value = _unlockedRelics.value + (activeBoss.rewardRelicId to nextRelicLv)
             _bossRaidStage.update { it + 1 }
-            val rewardRelicName = ancientRelics.find { it.id == activeBoss.rewardRelicId }?.name ?: "先天古宝"
+            val rewardRelicName = DefaultSpiritsData.relicById[activeBoss.rewardRelicId]?.name ?: "先天古宝"
             showToast("🏆 讨伐【${activeBoss.bossName}】大捷！斩获 $bounty 灵石与古宝【$rewardRelicName +$nextRelicLv】！")
         }
 
@@ -1031,7 +1074,7 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
         if (idlePets.isEmpty()) return
 
         val bestPet = idlePets.maxByOrNull { pet ->
-            val sp = allSpirits.find { it.id == pet.spiritId }
+            val sp = DefaultSpiritsData.spiritById[pet.spiritId]
             val elemBonus = if (sp?.element == availableQuest.recommendedElement) 100 else 0
             elemBonus + pet.level * 5 + pet.potentialIV
         } ?: return
@@ -1098,11 +1141,16 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
         val pAEntity = topParents.getOrNull(0) ?: return
         val pBEntity = topParents.getOrNull(1) ?: return
 
-        val spiritA = allSpirits.find { it.id == pAEntity.spiritId } ?: return
-        val spiritB = allSpirits.find { it.id == pBEntity.spiritId } ?: return
+        val spiritA = DefaultSpiritsData.spiritById[pAEntity.spiritId] ?: return
+        val spiritB = DefaultSpiritsData.spiritById[pBEntity.spiritId] ?: return
 
         val outcome = repository.simulateBreeding(spiritA, spiritB, _selectedElixir.value)
         val child = outcome.mutationOffspring ?: outcome.child
+        val childDisplayName = if (outcome.isMutated) {
+            child.mutationVariantName ?: child.name
+        } else {
+            child.name
+        }
         val capturedSet = pets.map { it.spiritId }.toSet()
         val isUncaptured = !capturedSet.contains(child.id)
 
@@ -1112,12 +1160,17 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
             } else {
                 "造化鼎自主育灵诞下（${outcome.resonanceTitle}）"
             }
-            repository.enrollGuaranteedPet(spirit = child, potentialIV = outcome.ivScore, notes = note)
+            repository.enrollGuaranteedPet(
+                spirit = child,
+                potentialIV = outcome.ivScore,
+                notes = note,
+                isMutated = outcome.isMutated
+            )
         }
 
         val tag = if (outcome.isMutated) "⚡极品变异降世" else "血脉推演完成"
-        val msg = "以【${spiritA.name}】与【${spiritB.name}】合炼，$tag 诞下【${child.name}】(潜能 ${outcome.ivScore}%，${outcome.resonanceTitle})"
-        repository.logAutonomousEvent("造化育灵", "$tag · 诞下【${child.name}】", msg)
+        val msg = "以【${spiritA.name}】与【${spiritB.name}】合炼，$tag 诞下【$childDisplayName】(潜能 ${outcome.ivScore}%，${outcome.resonanceTitle})"
+        repository.logAutonomousEvent("造化育灵", "$tag · 诞下【$childDisplayName】", msg)
         _autopilotStats.update {
             it.copy(
                 totalAutoBreeds = it.totalAutoBreeds + 1,
@@ -1152,24 +1205,33 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
     // =========================================================================
 
     fun setTab(index: Int) {
-        _currentTab.value = index
-        _isArenaVisible.value = (index == 0)
+        val safeTab = index.coerceIn(0, 5)
+        _currentTab.value = safeTab
+        _isArenaVisible.value = (safeTab == 0)
+        savedStateHandle[KEY_CURRENT_TAB] = safeTab
     }
 
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
+        savedStateHandle[KEY_SEARCH_QUERY] = query
     }
 
     fun setElementFilter(element: SpiritElement?) {
-        _selectedElementFilter.value = if (_selectedElementFilter.value == element) null else element
+        val next = if (_selectedElementFilter.value == element) null else element
+        _selectedElementFilter.value = next
+        savedStateHandle[KEY_ELEMENT_FILTER] = next?.name
     }
 
     fun setRarityFilter(rarity: SpiritRarity?) {
-        _selectedRarityFilter.value = if (_selectedRarityFilter.value == rarity) null else rarity
+        val next = if (_selectedRarityFilter.value == rarity) null else rarity
+        _selectedRarityFilter.value = next
+        savedStateHandle[KEY_RARITY_FILTER] = next?.name
     }
 
     fun toggleShowOnlyCaptured() {
-        _showOnlyCaptured.value = !_showOnlyCaptured.value
+        val next = !_showOnlyCaptured.value
+        _showOnlyCaptured.value = next
+        savedStateHandle[KEY_SHOW_ONLY_CAPTURED] = next
     }
 
     fun selectSpiritDetail(spirit: SpiritPet?) {
@@ -1247,6 +1309,10 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
 
     fun releasePet(id: Long) {
         viewModelScope.launch {
+            if (repository.getCapturedPetCount() <= 1) {
+                showToast("至少需保留一尊本命灵宠镇守仙府，无法放归最后一尊灵兽！")
+                return@launch
+            }
             if (repository.releasePet(id)) {
                 _spiritStones.update { it + 120 }
                 persistEconomyAsync()
@@ -1264,10 +1330,12 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
 
     fun openFormationSlotSelector(slot: Int) {
         _activeFormationSlotToAssign.value = slot
+        savedStateHandle[KEY_ACTIVE_FORMATION_SLOT] = slot
     }
 
     fun closeFormationSlotSelector() {
         _activeFormationSlotToAssign.value = null
+        savedStateHandle[KEY_ACTIVE_FORMATION_SLOT] = null
     }
 
     fun assignPetToFormation(petId: Long, slot: Int) {
@@ -1323,14 +1391,30 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
 
     fun setBreedingParentA(spirit: SpiritPet?) {
         _breedingParentA.value = spirit
+        savedStateHandle[KEY_BREEDING_PARENT_A] = spirit?.id
+        _breedingOutcome.value = null
     }
 
     fun setBreedingParentB(spirit: SpiritPet?) {
         _breedingParentB.value = spirit
+        savedStateHandle[KEY_BREEDING_PARENT_B] = spirit?.id
+        _breedingOutcome.value = null
+    }
+
+    fun swapBreedingParents() {
+        val a = _breedingParentA.value
+        val b = _breedingParentB.value
+        if (a == null && b == null) return
+        _breedingParentA.value = b
+        _breedingParentB.value = a
+        savedStateHandle[KEY_BREEDING_PARENT_A] = b?.id
+        savedStateHandle[KEY_BREEDING_PARENT_B] = a?.id
+        _breedingOutcome.value = null
     }
 
     fun setSelectedElixir(elixir: String) {
         _selectedElixir.value = elixir
+        savedStateHandle[KEY_SELECTED_ELIXIR] = elixir
     }
 
     fun runBreedingSimulation() {
@@ -1363,6 +1447,11 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
                 _breedingOutcome.value = outcome
 
                 val childToEnroll = outcome.mutationOffspring ?: outcome.child
+                val displayChildName = if (outcome.isMutated) {
+                    childToEnroll.mutationVariantName ?: childToEnroll.name
+                } else {
+                    childToEnroll.name
+                }
                 val note = if (outcome.isMutated) {
                     "造化鼎异化变异降世（${outcome.resonanceTitle}）"
                 } else {
@@ -1371,11 +1460,12 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
                 repository.enrollGuaranteedPet(
                     spirit = childToEnroll,
                     potentialIV = outcome.ivScore,
-                    notes = note
+                    notes = note,
+                    isMutated = outcome.isMutated
                 )
                 showToast(
-                    if (outcome.isMutated) "【大道共鸣 · 异化降世】催生极品变异仙兽【${childToEnroll.name}】！"
-                    else "育灵功成！诞下幼灵【${childToEnroll.name}】，已正式录入万灵谱！"
+                    if (outcome.isMutated) "【大道共鸣 · 异化降世】催生极品变异仙兽【$displayChildName】！"
+                    else "育灵功成！诞下幼灵【$displayChildName】，已正式录入万灵谱！"
                 )
             } finally {
                 _isBreedingInProgress.value = false
@@ -1386,6 +1476,8 @@ class WanlingViewModel(application: Application) : AndroidViewModel(application)
     fun resetBreeding() {
         _breedingParentA.value = null
         _breedingParentB.value = null
+        savedStateHandle[KEY_BREEDING_PARENT_A] = null
+        savedStateHandle[KEY_BREEDING_PARENT_B] = null
         _breedingOutcome.value = null
     }
 }

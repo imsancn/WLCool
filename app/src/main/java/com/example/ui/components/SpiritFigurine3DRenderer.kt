@@ -297,6 +297,22 @@ fun DrawScope.drawSpiritFigurine3D(
     )
 }
 
+private val RELIEF_FACE_CLIP_PATH = ThreadLocalScratch { Path() }
+private val RELIEF_SCRATCH_PATH = ThreadLocalScratch { Path() }
+
+private fun populateCarvedPlaquePath(target: Path, cx: Float, cy: Float, radX: Float, radY: Float): Path {
+    val sides = 8
+    target.rewind()
+    for (i in 0 until sides) {
+        val a = (i * 45.0 - 22.5) * (PI / 180.0)
+        val px = cx + cos(a).toFloat() * radX
+        val py = cy + sin(a).toFloat() * radY
+        if (i == 0) target.moveTo(px, py) else target.lineTo(px, py)
+    }
+    target.close()
+    return target
+}
+
 /**
  * Museum-Grade Multi-Layer Carved Nephrite-Jade, Obsidian Lacquer & 24K Gold Bas-Relief Sculpture Engine
  * (博物馆级多层精雕玉石描金手办引擎) for the 13 Bestiary Spirits & 4 World Bosses.
@@ -340,22 +356,10 @@ fun DrawScope.drawSculptedJadeReliefFigurine(
     val backParallax = Offset(-yawSin * r * 0.08f, -pitchSin * r * 0.06f)
     val frontParallax = Offset(yawSin * r * 0.07f, pitchSin * r * 0.05f)
 
-    // Build Carved Lotus-Octagon Museum Medallion Path (八棱莲纹雕玉手办牌)
-    fun buildCarvedPlaquePath(cx: Float, cy: Float, radX: Float, radY: Float): Path {
-        val sides = 8
-        return Path().apply {
-            for (i in 0 until sides) {
-                val a = (i * 45.0 - 22.5) * (PI / 180.0)
-                val px = cx + cos(a).toFloat() * radX
-                val py = cy + sin(a).toFloat() * radY
-                if (i == 0) moveTo(px, py) else lineTo(px, py)
-            }
-            close()
-        }
-    }
-
     val plaqueRx = r * 0.96f * scaleX3D
     val plaqueRy = r * 0.98f * scaleY3D
+    val scratchPath = RELIEF_SCRATCH_PATH.obtain()
+    val facePath = RELIEF_FACE_CLIP_PATH.obtain()
 
     // 1. Soft Studio Back-Rim Glow & Ambient Occlusion Halo
     drawCircle(
@@ -373,20 +377,21 @@ fun DrawScope.drawSculptedJadeReliefFigurine(
     )
 
     // 2. Multi-Step 3D Extruded Rosewood & Gilded Bronze Slab Side Thickness (真实立体浮雕厚度)
-    val shadowPlaque = buildCarvedPlaquePath(center.x + extrudeX * 1.45f, center.y + extrudeY * 1.55f, plaqueRx * 1.02f, plaqueRy * 1.02f)
-    drawPath(shadowPlaque, color = InkBlack.copy(alpha = 0.80f))
+    populateCarvedPlaquePath(scratchPath, center.x + extrudeX * 1.45f, center.y + extrudeY * 1.55f, plaqueRx * 1.02f, plaqueRy * 1.02f)
+    drawPath(scratchPath, color = InkBlack.copy(alpha = 0.80f))
 
     val rimSteps = if (detailLevel == FigurineDetailLevel.ARENA_MINI) 2 else 4
     for (s in rimSteps downTo 1) {
         val frac = s / rimSteps.toFloat()
-        val stepPath = buildCarvedPlaquePath(
+        populateCarvedPlaquePath(
+            target = scratchPath,
             cx = center.x + extrudeX * frac,
             cy = center.y + extrudeY * frac,
             radX = plaqueRx * (1f + 0.025f * frac),
             radY = plaqueRy * (1f + 0.025f * frac)
         )
         drawPath(
-            path = stepPath,
+            path = scratchPath,
             color = blendColor(
                 if (isWorldBoss) Color(0xFF471A14) else Color(0xFF5A401E),
                 InkBlack,
@@ -396,7 +401,7 @@ fun DrawScope.drawSculptedJadeReliefFigurine(
     }
 
     // 3. Carved Nephrite-Jade / Obsidian Lacquer Medallion Face (温润青玉与黑曜底托)
-    val facePath = buildCarvedPlaquePath(center.x, center.y, plaqueRx, plaqueRy)
+    populateCarvedPlaquePath(facePath, center.x, center.y, plaqueRx, plaqueRy)
     val keyLightOffset = Offset(center.x - plaqueRx * 0.34f + frontParallax.x, center.y - plaqueRy * 0.38f + frontParallax.y)
     drawPath(
         path = facePath,
@@ -551,9 +556,9 @@ fun DrawScope.drawSculptedJadeReliefFigurine(
     )
 
     if (detailLevel != FigurineDetailLevel.ARENA_MINI) {
-        val innerRim = buildCarvedPlaquePath(center.x, center.y, plaqueRx * 0.90f, plaqueRy * 0.90f)
+        populateCarvedPlaquePath(scratchPath, center.x, center.y, plaqueRx * 0.90f, plaqueRy * 0.90f)
         drawPath(
-            path = innerRim,
+            path = scratchPath,
             color = GoldLight.copy(alpha = 0.45f),
             style = Stroke(width = 1.0f, join = StrokeJoin.Round)
         )
@@ -570,6 +575,7 @@ private fun DrawScope.drawWorldBossSculptedRelief(
     boxHeight: Float,
     animPhase: Float
 ) {
+    val scratchPath = RELIEF_SCRATCH_PATH.obtain()
     val cx = boxWidth * 0.5f
     val cy = boxHeight * 0.5f
     val r = minOf(boxWidth, boxHeight) * 0.44f
@@ -585,7 +591,8 @@ private fun DrawScope.drawWorldBossSculptedRelief(
         spirit.name.contains("饕餮") -> {
             // 商周青铜饕餮纹巨尊：双卷羊角、狞厉铜面、獠牙巨口、中央黑洞吞天核
             for (side in listOf(-1f, 1f)) {
-                val horn = Path().apply {
+                scratchPath.apply {
+                    rewind()
                     moveTo(cx + side * r * 0.16f, cy - r * 0.32f)
                     cubicTo(
                         cx + side * r * 0.85f, cy - r * 0.96f,
@@ -593,10 +600,11 @@ private fun DrawScope.drawWorldBossSculptedRelief(
                         cx + side * r * 0.62f, cy - r * 0.02f
                     )
                 }
-                drawPath(horn, color = bronzeMid, style = Stroke(width = r * 0.16f, cap = StrokeCap.Round))
-                drawPath(horn, color = gold, style = Stroke(width = strokeW, cap = StrokeCap.Round))
+                drawPath(scratchPath, color = bronzeMid, style = Stroke(width = r * 0.16f, cap = StrokeCap.Round))
+                drawPath(scratchPath, color = gold, style = Stroke(width = strokeW, cap = StrokeCap.Round))
             }
-            val mask = Path().apply {
+            scratchPath.apply {
+                rewind()
                 moveTo(cx, cy - r * 0.56f)
                 lineTo(cx + r * 0.62f, cy - r * 0.24f)
                 lineTo(cx + r * 0.50f, cy + r * 0.52f)
@@ -605,8 +613,8 @@ private fun DrawScope.drawWorldBossSculptedRelief(
                 lineTo(cx - r * 0.62f, cy - r * 0.24f)
                 close()
             }
-            drawPath(mask, brush = Brush.verticalGradient(listOf(bronzeMid, bronzeDark, InkBlack)))
-            drawPath(mask, color = gold, style = Stroke(width = strokeW, join = StrokeJoin.Round))
+            drawPath(scratchPath, brush = Brush.verticalGradient(listOf(bronzeMid, bronzeDark, InkBlack)))
+            drawPath(scratchPath, color = gold, style = Stroke(width = strokeW, join = StrokeJoin.Round))
             // Devouring vortex maw
             drawCircle(
                 brush = Brush.radialGradient(listOf(InkBlack, crimson.copy(alpha = 0.85f), Color.Transparent), Offset(cx, cy + r * 0.28f), r * 0.34f * pulse),
@@ -622,17 +630,19 @@ private fun DrawScope.drawWorldBossSculptedRelief(
         spirit.name.contains("穷奇") -> {
             // 邽山裂空魔虎：双展紫电骨翼、狰狞雷虎头铠、额刻闪电王纹
             for (side in listOf(-1f, 1f)) {
-                val wing = Path().apply {
+                scratchPath.apply {
+                    rewind()
                     moveTo(cx + side * r * 0.14f, cy - r * 0.06f)
                     lineTo(cx + side * r * 0.94f, cy - r * 0.66f * pulse)
                     lineTo(cx + side * r * 0.84f, cy + r * 0.18f)
                     lineTo(cx + side * r * 0.44f, cy + r * 0.04f)
                     close()
                 }
-                drawPath(wing, brush = Brush.linearGradient(listOf(ElementThunder.copy(alpha = 0.85f), bronzeDark)))
-                drawPath(wing, color = gold, style = Stroke(width = strokeW, join = StrokeJoin.Round))
+                drawPath(scratchPath, brush = Brush.linearGradient(listOf(ElementThunder.copy(alpha = 0.85f), bronzeDark)))
+                drawPath(scratchPath, color = gold, style = Stroke(width = strokeW, join = StrokeJoin.Round))
             }
-            val head = Path().apply {
+            scratchPath.apply {
+                rewind()
                 moveTo(cx, cy - r * 0.58f)
                 lineTo(cx + r * 0.48f, cy - r * 0.28f)
                 lineTo(cx + r * 0.38f, cy + r * 0.44f)
@@ -641,8 +651,8 @@ private fun DrawScope.drawWorldBossSculptedRelief(
                 lineTo(cx - r * 0.48f, cy - r * 0.28f)
                 close()
             }
-            drawPath(head, brush = Brush.verticalGradient(listOf(Color(0xFF3E2A6E), InkBlack)))
-            drawPath(head, color = gold, style = Stroke(width = strokeW, join = StrokeJoin.Round))
+            drawPath(scratchPath, brush = Brush.verticalGradient(listOf(Color(0xFF3E2A6E), InkBlack)))
+            drawPath(scratchPath, color = gold, style = Stroke(width = strokeW, join = StrokeJoin.Round))
             for (side in listOf(-1f, 1f)) {
                 drawCircle(color = ElementThunder, radius = r * 0.095f, center = Offset(cx + side * r * 0.20f, cy - r * 0.04f))
                 drawCircle(color = Color.White, radius = r * 0.04f, center = Offset(cx + side * r * 0.20f, cy - r * 0.04f))
@@ -655,15 +665,16 @@ private fun DrawScope.drawWorldBossSculptedRelief(
                 val tip = Offset(cx + cos(a).toFloat() * r * 0.96f * pulse, cy + sin(a).toFloat() * r * 0.96f * pulse)
                 val left = Offset(cx + cos(a - 0.35).toFloat() * r * 0.46f, cy + sin(a - 0.35).toFloat() * r * 0.46f)
                 val right = Offset(cx + cos(a + 0.35).toFloat() * r * 0.46f, cy + sin(a + 0.35).toFloat() * r * 0.46f)
-                val wing = Path().apply {
+                scratchPath.apply {
+                    rewind()
                     moveTo(cx, cy)
                     lineTo(left.x, left.y)
                     lineTo(tip.x, tip.y)
                     lineTo(right.x, right.y)
                     close()
                 }
-                drawPath(wing, brush = Brush.radialGradient(listOf(crimson, bronzeDark), Offset(cx, cy), r))
-                drawPath(wing, color = gold, style = Stroke(width = fineW * 1.2f, join = StrokeJoin.Round))
+                drawPath(scratchPath, brush = Brush.radialGradient(listOf(crimson, bronzeDark), Offset(cx, cy), r))
+                drawPath(scratchPath, color = gold, style = Stroke(width = fineW * 1.2f, join = StrokeJoin.Round))
             }
             drawCircle(
                 brush = Brush.radialGradient(listOf(gold, crimson, InkBlack), Offset(cx, cy), r * 0.46f),
@@ -680,7 +691,8 @@ private fun DrawScope.drawWorldBossSculptedRelief(
                 val end = Offset(cx + cos(ang).toFloat() * r * 0.94f, cy + sin(ang).toFloat() * r * 0.94f)
                 drawLine(color = gold, start = Offset(cx, cy), end = end, strokeWidth = strokeW * 1.1f, cap = StrokeCap.Round)
             }
-            val body = Path().apply {
+            scratchPath.apply {
+                rewind()
                 moveTo(cx, cy - r * 0.56f)
                 lineTo(cx + r * 0.60f, cy - r * 0.14f)
                 lineTo(cx + r * 0.48f, cy + r * 0.56f)
@@ -688,15 +700,16 @@ private fun DrawScope.drawWorldBossSculptedRelief(
                 lineTo(cx - r * 0.60f, cy - r * 0.14f)
                 close()
             }
-            drawPath(body, brush = Brush.verticalGradient(listOf(Color(0xFF284D3C), bronzeDark, InkBlack)))
-            drawPath(body, color = gold, style = Stroke(width = strokeW, join = StrokeJoin.Bevel))
+            drawPath(scratchPath, brush = Brush.verticalGradient(listOf(Color(0xFF284D3C), bronzeDark, InkBlack)))
+            drawPath(scratchPath, color = gold, style = Stroke(width = strokeW, join = StrokeJoin.Bevel))
             // Twin ivory tusks curving upward
             for (side in listOf(-1f, 1f)) {
-                val tusk = Path().apply {
+                scratchPath.apply {
+                    rewind()
                     moveTo(cx + side * r * 0.16f, cy + r * 0.36f)
                     quadraticTo(cx + side * r * 0.46f, cy + r * 0.32f, cx + side * r * 0.38f, cy + r * 0.04f)
                 }
-                drawPath(tusk, color = Color(0xFFF4EFE4), style = Stroke(width = strokeW * 1.4f, cap = StrokeCap.Round))
+                drawPath(scratchPath, color = Color(0xFFF4EFE4), style = Stroke(width = strokeW * 1.4f, cap = StrokeCap.Round))
                 drawCircle(color = crimson, radius = r * 0.085f, center = Offset(cx + side * r * 0.22f, cy - r * 0.12f))
             }
         }

@@ -10,17 +10,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.CapturedPetEntity
-import com.example.data.model.ExpeditionQuest
-import com.example.data.model.SpiritPet
+import com.example.data.local.DefaultSpiritsData
 import com.example.ui.components.ElementBadge
 import com.example.ui.components.ShanHaiSpiritPortrait
 import com.example.ui.theme.*
@@ -35,9 +36,9 @@ fun ExpeditionScreen(
 ) {
     val expeditions = viewModel.expeditions
     val capturedPets by viewModel.capturedPets.collectAsStateWithLifecycle()
-    val allSpirits = viewModel.allSpirits
 
-    var selectedQuestToDispatch by remember { mutableStateOf<ExpeditionQuest?>(null) }
+    var selectedQuestId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedQuestToDispatch = selectedQuestId?.let { DefaultSpiritsData.questById[it] }
 
     val ongoingExpeditionPets = remember(capturedPets) {
         capturedPets.filter { it.activeExpeditionQuestId != null }
@@ -88,8 +89,6 @@ fun ExpeditionScreen(
         if (ongoingExpeditionPets.isNotEmpty()) {
             OngoingExpeditionsSection(
                 ongoingExpeditionPets = ongoingExpeditionPets,
-                expeditions = expeditions,
-                allSpirits = allSpirits,
                 onClaimExpedition = { viewModel.claimExpedition(it) }
             )
         }
@@ -162,7 +161,7 @@ fun ExpeditionScreen(
                             }
 
                             Button(
-                                onClick = { selectedQuestToDispatch = quest },
+                                onClick = { selectedQuestId = quest.id },
                                 enabled = !isBusy,
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(
@@ -188,10 +187,20 @@ fun ExpeditionScreen(
 
     // Modal to pick a companion for the quest
     selectedQuestToDispatch?.let { quest ->
-        val availablePets = capturedPets.filter { it.activeExpeditionQuestId == null }
+        val availablePets = remember(capturedPets, quest.recommendedElement) {
+            capturedPets
+                .filter { it.activeExpeditionQuestId == null }
+                .sortedWith(
+                    compareByDescending<CapturedPetEntity> {
+                        DefaultSpiritsData.spiritById[it.spiritId]?.element == quest.recommendedElement
+                    }.thenByDescending { it.level * 10 + it.potentialIV }
+                )
+        }
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
         ModalBottomSheet(
-            onDismissRequest = { selectedQuestToDispatch = null },
+            onDismissRequest = { selectedQuestId = null },
+            sheetState = sheetState,
             containerColor = InkSurface
         ) {
             Column(
@@ -226,19 +235,20 @@ fun ExpeditionScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(availablePets, key = { it.id }) { pet ->
-                            val spirit = allSpirits.find { it.id == pet.spiritId }
+                            val spirit = DefaultSpiritsData.spiritById[pet.spiritId]
                             if (spirit != null) {
                                 val isMatched = spirit.element == quest.recommendedElement
                                 Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
+                                        .testTag("dispatch_pet_${pet.id}")
+                                        .clickable(role = Role.Button) {
                                             viewModel.dispatchExpedition(
                                                 pet.id,
                                                 quest.id,
                                                 quest.durationSeconds
                                             )
-                                            selectedQuestToDispatch = null
+                                            selectedQuestId = null
                                         },
                                     shape = RoundedCornerShape(10.dp),
                                     colors = CardDefaults.cardColors(
@@ -265,7 +275,7 @@ fun ExpeditionScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
-                                                text = "Lv.${pet.level} · ${spirit.element.title}",
+                                                text = "Lv.${pet.level} · ${spirit.element.title} (潜能 ${pet.potentialIV}%)",
                                                 color = TextSecondary,
                                                 fontSize = 11.sp
                                             )
@@ -297,8 +307,6 @@ fun ExpeditionScreen(
 @Composable
 private fun OngoingExpeditionsSection(
     ongoingExpeditionPets: List<CapturedPetEntity>,
-    expeditions: List<ExpeditionQuest>,
-    allSpirits: List<SpiritPet>,
     onClaimExpedition: (Long) -> Unit
 ) {
     var currentTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -317,8 +325,8 @@ private fun OngoingExpeditionsSection(
     Text(text = "【当前游历中灵宠】", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ongoingExpeditionPets.forEach { pet ->
-            val quest = expeditions.find { it.id == pet.activeExpeditionQuestId }
-            val spirit = allSpirits.find { it.id == pet.spiritId }
+            val quest = pet.activeExpeditionQuestId?.let { DefaultSpiritsData.questById[it] }
+            val spirit = DefaultSpiritsData.spiritById[pet.spiritId]
             val timeLeftMs = (pet.expeditionFinishTimestamp - currentTime).coerceAtLeast(0L)
             val isDone = timeLeftMs <= 0L
 
@@ -369,7 +377,8 @@ private fun OngoingExpeditionsSection(
                             Button(
                                 onClick = { onClaimExpedition(pet.id) },
                                 shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = JadePrimary)
+                                colors = ButtonDefaults.buttonColors(containerColor = JadePrimary),
+                                modifier = Modifier.testTag("btn_claim_expedition_${pet.id}")
                             ) {
                                 Text(text = "历练圆满 · 领赏", color = InkBlack, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }

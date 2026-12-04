@@ -15,15 +15,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.SpiritPet
+import com.example.data.repository.elixirMutationBonus
+import com.example.data.repository.evaluateBreedingResonance
 import com.example.ui.components.ElementBadge
 import com.example.ui.components.RarityBadge
 import com.example.ui.components.ShanHaiSpiritPortrait
@@ -41,9 +45,17 @@ fun BreedingScreen(
     val selectedElixir by viewModel.selectedElixir.collectAsStateWithLifecycle()
     val outcome by viewModel.breedingOutcome.collectAsStateWithLifecycle()
     val isBreeding by viewModel.isBreedingInProgress.collectAsStateWithLifecycle()
+    val capturedSpiritIds by viewModel.capturedSpiritIds.collectAsStateWithLifecycle()
     val allSpirits = viewModel.allSpirits
 
-    var showParentPickerForSlot by remember { mutableStateOf<Int?>(null) } // 1 for A, 2 for B
+    var showParentPickerForSlot by rememberSaveable { mutableStateOf<Int?>(null) } // 1 for A, 2 for B
+
+    val sortedPickerSpirits = remember(allSpirits, capturedSpiritIds) {
+        allSpirits.sortedWith(
+            compareByDescending<SpiritPet> { capturedSpiritIds.contains(it.id) }
+                .thenByDescending { it.rarity.stars }
+        )
+    }
 
     val currentBreedingCost = when (selectedElixir) {
         "洗髓丹" -> 60
@@ -88,7 +100,7 @@ fun BreedingScreen(
             }
         }
 
-        // Two Parent Slots
+        // Two Parent Slots + Interactive Swap Badge
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -108,7 +120,13 @@ fun BreedingScreen(
                     .size(36.dp)
                     .clip(CircleShape)
                     .background(InkCard)
-                    .border(1.dp, GoldLight.copy(alpha = 0.5f), CircleShape),
+                    .border(1.dp, GoldLight.copy(alpha = 0.5f), CircleShape)
+                    .clickable(
+                        enabled = parentA != null || parentB != null,
+                        role = Role.Button,
+                        onClick = { viewModel.swapBreedingParents() }
+                    )
+                    .testTag("btn_swap_breeding_parents"),
                 contentAlignment = Alignment.Center
             ) {
                 Text(text = "⇌", color = GoldLight, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -124,13 +142,20 @@ fun BreedingScreen(
             )
         }
 
-        // Elemental Resonance Preview
-        if (parentA != null && parentB != null) {
-            val resTitle = when {
-                parentA?.element == parentB?.element -> "【同脉归元】两相契合，血脉纯化！"
-                else -> "【五行交感】阴阳化生，极易催生奇珍变异！"
+        // Elemental Resonance Preview (Single source of truth with simulateBreeding)
+        val pA = parentA
+        val pB = parentB
+        if (pA != null && pB != null) {
+            val resonance = remember(pA.element, pB.element) {
+                evaluateBreedingResonance(pA.element, pB.element)
             }
+            val predictedMutationPct = (10 + elixirMutationBonus(selectedElixir) + resonance.mutationChanceBonus)
+                .coerceIn(5, 95)
+
             Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("breeding_resonance_card"),
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(containerColor = InkCard),
                 border = BorderStroke(1.dp, JadePrimary.copy(alpha = 0.5f))
@@ -143,10 +168,36 @@ fun BreedingScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(text = "✨", fontSize = 16.sp)
-                    Column {
-                        Text(text = resTitle, color = JadeLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "【${resonance.title}】",
+                                color = JadeLight,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = GoldSecondary.copy(alpha = 0.22f)
+                            ) {
+                                Text(
+                                    text = "预计异化率 $predictedMutationPct%",
+                                    color = GoldLight,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Text(
-                            text = "亲代属性：${parentA?.element?.title} + ${parentB?.element?.title}，可能遗传双方至高神通！",
+                            text = "亲代属性：${pA.element.title} + ${pB.element.title} · ${resonance.detail}",
                             color = TextSecondary,
                             fontSize = 11.sp
                         )
@@ -172,7 +223,8 @@ fun BreedingScreen(
                 Card(
                     modifier = Modifier
                         .weight(1f)
-                        .clickable { viewModel.setSelectedElixir(name) },
+                        .testTag("elixir_card_$name")
+                        .clickable(role = Role.Button) { viewModel.setSelectedElixir(name) },
                     shape = RoundedCornerShape(10.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (isSelected) GoldSecondary.copy(alpha = 0.2f) else InkSurfaceVariant
@@ -240,6 +292,11 @@ fun BreedingScreen(
         // Breeding Result Display
         outcome?.let { res ->
             val child = res.mutationOffspring ?: res.child
+            val displayChildName = if (res.isMutated) {
+                child.mutationVariantName ?: child.name
+            } else {
+                child.name
+            }
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -278,11 +335,18 @@ fun BreedingScreen(
                     )
 
                     Text(
-                        text = child.name,
+                        text = displayChildName,
                         color = TextPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
+                    if (res.isMutated && displayChildName != child.name) {
+                        Text(
+                            text = "原典本相：${child.name}",
+                            color = GoldLight,
+                            fontSize = 11.sp
+                        )
+                    }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ElementBadge(element = child.element)
@@ -325,8 +389,10 @@ fun BreedingScreen(
 
     // Modal Sheet to pick a Parent Spirit
     showParentPickerForSlot?.let { slot ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showParentPickerForSlot = null },
+            sheetState = sheetState,
             containerColor = InkSurface
         ) {
             Column(
@@ -346,17 +412,25 @@ fun BreedingScreen(
                     modifier = Modifier.heightIn(max = 400.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(allSpirits, key = { it.id }) { spirit ->
+                    items(sortedPickerSpirits, key = { it.id }) { spirit ->
+                        val isCaptured = capturedSpiritIds.contains(spirit.id)
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
+                                .testTag("picker_spirit_${spirit.id}")
+                                .clickable(role = Role.Button) {
                                     if (slot == 1) viewModel.setBreedingParentA(spirit)
                                     else viewModel.setBreedingParentB(spirit)
                                     showParentPickerForSlot = null
                                 },
                             shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = InkSurfaceVariant)
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isCaptured) InkCard else InkSurfaceVariant
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isCaptured) JadePrimary.copy(alpha = 0.35f) else InkBorder
+                            )
                         ) {
                             Row(
                                 modifier = Modifier
@@ -371,7 +445,25 @@ fun BreedingScreen(
                                     isMutated = false
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = spirit.name, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(text = spirit.name, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                        if (isCaptured) {
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = JadePrimary.copy(alpha = 0.22f)
+                                            ) {
+                                                Text(
+                                                    text = "✓ 已开谱",
+                                                    color = JadeLight,
+                                                    fontSize = 9.sp,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                     Text(text = spirit.title, color = TextSecondary, fontSize = 11.sp)
                                 }
                                 ElementBadge(element = spirit.element, showLabel = false)
@@ -398,7 +490,7 @@ fun ParentSlotCard(
         modifier = modifier
             .testTag(testTag)
             .height(130.dp)
-            .clickable(onClick = onSelectClick),
+            .clickable(role = Role.Button, onClick = onSelectClick),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (spirit != null) InkCard else InkSurfaceVariant
